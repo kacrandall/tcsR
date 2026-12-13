@@ -9,8 +9,9 @@
 #' duplicated. Equally parsimonious alternative connections are kept and show
 #' up as loops.
 #'
-#' @param x Aligned sequences: the path to an aligned FASTA (`.fasta`) or
-#'   NEXUS (`.nex`) file, a named character vector, a
+#' @param x A `tcs_input` from [input_alignment()], [input_ngs()] or
+#'   [input_calls()], or aligned sequences: the path to an aligned FASTA
+#'   (`.fasta`) or NEXUS (`.nex`) file, a named character vector, a
 #'   character matrix or an `ape::DNAbin` object.
 #' @param prob Probability of parsimony used for the connection limit.
 #' @param limit Optional fixed connection limit (number of steps). Overrides
@@ -33,6 +34,10 @@
 #'   sequences, or named by label), such as haplotype frequencies or read
 #'   counts from NGS haplotype calling. Haplotype frequencies and population
 #'   tables then sum weights instead of counting sequences.
+#' @param metadata Optional sample metadata (file or data frame, see
+#'   [read_metadata()]). Taken from `x` when it is a `tcs_input`.
+#' @param sample Optional sample identifier per sequence (default: the
+#'   sequence label). Taken from `x` when it is a `tcs_input`.
 #' @return An object of class `tcs_network`.
 #' @references
 #' Templeton AR, Crandall KA, Sing CF (1992) Genetics 132:619-633.
@@ -45,10 +50,21 @@
 tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
                 gaps = c("missing", "fifth"),
                 ambiguity = c("missing", "compatible"), pop = NULL,
-                weights = NULL, align = FALSE) {
+                weights = NULL, align = FALSE, metadata = NULL,
+                sample = NULL) {
   gaps <- match.arg(gaps)
   ambiguity <- match.arg(ambiguity)
-  if (is.character(x) && length(x) == 1L && is.null(dim(x)) && file.exists(x)) {
+  if (inherits(x, "tcs_input")) {
+    inp <- x
+  } else {
+    inp <- NULL
+  }
+  if (!is.null(inp)) {
+    aln <- inp$alignment
+    if (is.null(weights)) weights <- inp$weights
+    if (is.null(sample)) sample <- inp$sample
+    if (is.null(metadata)) metadata <- inp$metadata
+  } else if (is.character(x) && length(x) == 1L && is.null(dim(x)) && file.exists(x)) {
     aln <- read_alignment(x, align = align)
   } else {
     aln <- as_alignment(x)
@@ -91,6 +107,18 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
                         group = pop))
   }
 
+  if (is.null(sample)) sample <- rownames(aln)
+  if (length(sample) != nrow(aln)) stop("`sample` must have one entry per sequence")
+  samples <- data.frame(sequence = rownames(aln), sample = as.character(sample),
+                        weight = w, haplotype = hap_ids[col$membership],
+                        stringsAsFactors = FALSE)
+  if (!is.null(metadata) && !is.data.frame(metadata)) {
+    metadata <- read_metadata(metadata)
+  } else if (!is.null(metadata)) {
+    metadata <- .as_metadata(metadata,
+                             if ("sample" %in% names(metadata)) "sample" else 1)
+  }
+
   g <- .as_graph(net, hap_ids, freq, members, col$ambiguous)
   comp <- igraph::components(igraph::delete_edges(
     g, which(igraph::E(g)$beyond_limit)))$membership
@@ -119,6 +147,9 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
     limit = lim,
     parsimony = plim$probs,
     pop_table = pop_table,
+    samples = samples,
+    metadata = metadata,
+    alignment = aln,
     settings = list(prob = prob, fixed_limit = !is.null(limit),
                     connect_all = connect_all, gaps = gaps,
                     ambiguity = ambiguity, n_sites = ncol(aln),

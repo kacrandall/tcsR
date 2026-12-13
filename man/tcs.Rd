@@ -13,12 +13,15 @@ tcs(
   ambiguity = c("missing", "compatible"),
   pop = NULL,
   weights = NULL,
-  align = FALSE
+  align = FALSE,
+  metadata = NULL,
+  sample = NULL
 )
 }
 \arguments{
-\item{x}{Aligned sequences: the path to an aligned FASTA (\code{.fasta}) or
-NEXUS (\code{.nex}) file, a named character vector, a
+\item{x}{A \code{tcs_input} from \code{\link[=input_alignment]{input_alignment()}}, \code{\link[=input_ngs]{input_ngs()}} or
+\code{\link[=input_calls]{input_calls()}}, or aligned sequences: the path to an aligned FASTA
+(\code{.fasta}) or NEXUS (\code{.nex}) file, a named character vector, a
 character matrix or an \code{ape::DNAbin} object.}
 
 \item{prob}{Probability of parsimony used for the connection limit.}
@@ -49,6 +52,12 @@ tables then sum weights instead of counting sequences.}
 
 \item{align}{If \code{x} is a FASTA file of unaligned sequences, align them
 with MAFFT first (see \code{\link[=read_alignment]{read_alignment()}}).}
+
+\item{metadata}{Optional sample metadata (file or data frame, see
+\code{\link[=read_metadata]{read_metadata()}}). Taken from \code{x} when it is a \code{tcs_input}.}
+
+\item{sample}{Optional sample identifier per sequence (default: the
+sequence label). Taken from \code{x} when it is a \code{tcs_input}.}
 }
 \value{
 An object of class \code{tcs_network}.

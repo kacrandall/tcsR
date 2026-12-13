@@ -13,7 +13,14 @@
 #' @param layout Layout function taking an igraph graph and returning a
 #'   two-column matrix. The default is stress majorisation, which keeps
 #'   one-step edges at near-equal length.
-#' @param palette Optional vector of colours for the groups.
+#' @param color_by Metadata column used to colour the haplotypes (for
+#'   example `"location"` or `"phenotype"`), or `"sample"`. A categorical
+#'   column gives pie charts of the share of each category in each
+#'   haplotype; a numeric column colours each haplotype by its (weighted) mean
+#'   value. Defaults to the `pop` grouping given to [tcs()], if any.
+#' @param palette Optional vector of colours for the groups (named by group
+#'   to fix the colour of each group). By default a colour-blind-safe
+#'   palette.
 #' @param seed Random seed for the layout.
 #' @param scale_bar Draw a scale bar of mutational steps. Every edge in the
 #'   network is one mutational step and the default stress layout keeps
@@ -35,8 +42,10 @@
 plot.tcs_network <- function(x, interactive = FALSE, labels = TRUE,
                              layout = NULL, palette = NULL, seed = 1,
                              scale_bar = FALSE, scale_steps = NULL,
-                             step_labels = FALSE, collapse = 10, ...) {
-  if (interactive) return(.plot_interactive(x, palette = palette))
+                             step_labels = FALSE, collapse = 10,
+                             color_by = NULL, ...) {
+  grp <- .colour_groups(x, color_by)
+  if (interactive) return(.plot_interactive(x, palette = palette, grp = grp))
   dg <- .display_graph(x$graph, collapse)
   g <- dg$graph
   xy <- .layout(g, layout, seed)
@@ -63,8 +72,15 @@ plot.tcs_network <- function(x, interactive = FALSE, labels = TRUE,
                                               `TRUE` = "22"))
 
   vs <- v[sampled, ]
-  if (!is.null(x$pop_table)) {
-    pt <- as.data.frame(x$pop_table, stringsAsFactors = FALSE)
+  if (!is.null(grp$numeric)) {
+    vs$value <- grp$numeric[vs$name]
+    p <- p + ggforce::geom_circle(
+      data = vs, ggplot2::aes(x0 = .data$x, y0 = .data$y, r = .data$r,
+                              fill = .data$value),
+      colour = "white") +
+      ggplot2::scale_fill_viridis_c(name = grp$name, na.value = "grey80")
+  } else if (!is.null(grp$table)) {
+    pt <- as.data.frame(grp$table, stringsAsFactors = FALSE)
     pt <- pt[pt$Freq > 0, ]
     pt <- pt[order(match(pt$haplotype, vs$name), pt$group), ]
     tot <- stats::ave(pt$Freq, pt$haplotype, FUN = sum)
@@ -78,7 +94,7 @@ plot.tcs_network <- function(x, interactive = FALSE, labels = TRUE,
       ggplot2::aes(x0 = .data$x0, y0 = .data$y0, r0 = 0, r = .data$r,
                    start = .data$start, end = .data$end, fill = .data$group),
       colour = NA) +
-      ggplot2::labs(fill = NULL)
+      ggplot2::labs(fill = grp$name)
     # Thin white dividers only between slices of multi-group pies.
     multi <- pt[stats::ave(pt$Freq, pt$haplotype, FUN = length) > 1, ]
     if (nrow(multi)) {
@@ -90,7 +106,8 @@ plot.tcs_network <- function(x, interactive = FALSE, labels = TRUE,
                      yend = .data$yend),
         colour = "white", linewidth = 0.4)
     }
-    if (!is.null(palette)) p <- p + ggplot2::scale_fill_manual(values = palette)
+    p <- p + ggplot2::scale_fill_manual(
+      values = .group_palette(colnames(grp$table), palette))
   } else {
     p <- p + ggforce::geom_circle(
       data = vs, ggplot2::aes(x0 = .data$x, y0 = .data$y, r = .data$r),
@@ -282,7 +299,39 @@ plot.tcs_network <- function(x, interactive = FALSE, labels = TRUE,
   list(graph = g, n_collapsed = n_coll)
 }
 
-.plot_interactive <- function(x, palette = NULL) {
+# Which colouring to use: a haplotype x group table (categorical) or a
+# numeric value per haplotype.
+.colour_groups <- function(x, color_by) {
+  if (is.null(color_by)) {
+    if (!is.null(x$pop_table)) return(list(table = x$pop_table, name = NULL))
+    return(list())
+  }
+  vals <- .sequence_meta(x$samples, x$metadata, color_by)
+  if (is.numeric(vals)) {
+    ok <- !is.na(vals)
+    s <- x$samples[ok, ]
+    m <- tapply(vals[ok] * s$weight, s$haplotype, sum) /
+      tapply(s$weight, s$haplotype, sum)
+    return(list(numeric = m, name = color_by))
+  }
+  list(table = group_table(x, color_by), name = color_by)
+}
+
+.okabe_ito <- c("#E69F00", "#56B4E9", "#009E73", "#F0E442", "#0072B2",
+                "#D55E00", "#CC79A7", "#999999", "#000000")
+
+.group_palette <- function(groups, palette = NULL) {
+  if (!is.null(palette)) {
+    if (!is.null(names(palette))) return(palette)
+    return(stats::setNames(rep_len(palette, length(groups)), groups))
+  }
+  cols <- if (length(groups) <= length(.okabe_ito)) {
+    .okabe_ito[seq_along(groups)]
+  } else grDevices::hcl.colors(length(groups), "Dark 3")
+  stats::setNames(cols, groups)
+}
+
+.plot_interactive <- function(x, palette = NULL, grp = list()) {
   g <- x$graph
   v <- igraph::as_data_frame(g, what = "vertices")
   sampled <- v$type == "sampled"
@@ -303,13 +352,20 @@ plot.tcs_network <- function(x, interactive = FALSE, labels = TRUE,
     color = ifelse(sampled, "#3B7BBF", "#333333"),
     size = ifelse(sampled, 12 + 18 * sqrt(v$frequency / max(v$frequency)), 4),
     stringsAsFactors = FALSE)
-  if (!is.null(x$pop_table)) {
-    pt <- x$pop_table
+  if (!is.null(grp$numeric)) {
+    i <- match(names(grp$numeric), nodes$id)
+    rng <- range(grp$numeric, na.rm = TRUE)
+    ramp <- grDevices::colorRamp(grDevices::hcl.colors(9, "viridis"))
+    sc <- (grp$numeric - rng[1]) / max(diff(rng), .Machine$double.eps)
+    nodes$color[i] <- ifelse(is.na(sc), "#CCCCCC",
+                             grDevices::rgb(ramp(ifelse(is.na(sc), 0, sc)),
+                                            maxColorValue = 255))
+    nodes$title[i] <- paste0(nodes$title[i], "<br>", grp$name, ": ",
+                             signif(grp$numeric, 3))
+  } else if (!is.null(grp$table)) {
+    pt <- grp$table
     major <- colnames(pt)[apply(pt, 1, which.max)]
-    grp <- unique(colnames(pt))
-    cols <- if (is.null(palette)) grDevices::hcl.colors(length(grp), "Dark 3")
-            else palette
-    names(cols) <- grp
+    cols <- .group_palette(colnames(pt), palette)
     i <- match(rownames(pt), nodes$id)
     nodes$color[i] <- cols[major]
     nodes$title[i] <- paste0(nodes$title[i], "<br>",

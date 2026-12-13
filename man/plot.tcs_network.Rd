@@ -15,6 +15,7 @@
   scale_steps = NULL,
   step_labels = FALSE,
   collapse = 10,
+  color_by = NULL,
   ...
 )
 }
@@ -30,7 +31,9 @@
 two-column matrix. The default is stress majorisation, which keeps
 one-step edges at near-equal length.}
 
-\item{palette}{Optional vector of colours for the groups.}
+\item{palette}{Optional vector of colours for the groups (named by group
+to fix the colour of each group). By default a colour-blind-safe
+palette.}
 
 \item{seed}{Random seed for the layout.}
 
@@ -51,6 +54,12 @@ this many steps are drawn shortened, as a single edge \code{collapse} steps
 long, and always labelled with their true number of steps. This keeps
 very long branches (common with \code{connect_all = TRUE}) from dwarfing the
 rest of the network. Use \code{Inf} to draw every branch at full length.}
+
+\item{color_by}{Metadata column used to colour the haplotypes (for
+example \code{"location"} or \code{"phenotype"}), or \code{"sample"}. A categorical
+column gives pie charts of the share of each category in each
+haplotype; a numeric column colours each haplotype by its (weighted) mean
+value. Defaults to the \code{pop} grouping given to \code{\link[=tcs]{tcs()}}, if any.}
 
 \item{...}{Unused.}
 }
