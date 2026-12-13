@@ -9,7 +9,8 @@
 #' duplicated. Equally parsimonious alternative connections are kept and show
 #' up as loops.
 #'
-#' @param x Aligned sequences: a FASTA path, a named character vector, a
+#' @param x Aligned sequences: the path to an aligned FASTA (`.fasta`) or
+#'   NEXUS (`.nex`) file, a named character vector, a
 #'   character matrix or an `ape::DNAbin` object.
 #' @param prob Probability of parsimony used for the connection limit.
 #' @param limit Optional fixed connection limit (number of steps). Overrides

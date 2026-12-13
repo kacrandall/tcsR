@@ -16,7 +16,8 @@ tcs(
 )
 }
 \arguments{
-\item{x}{Aligned sequences: a FASTA path, a named character vector, a
+\item{x}{Aligned sequences: the path to an aligned FASTA (\code{.fasta}) or
+NEXUS (\code{.nex}) file, a named character vector, a
 character matrix or an \code{ape::DNAbin} object.}
 
 \item{prob}{Probability of parsimony used for the connection limit.}

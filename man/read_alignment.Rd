@@ -2,23 +2,40 @@
 % Please edit documentation in R/io.R
 \name{read_alignment}
 \alias{read_alignment}
-\title{Read a FASTA alignment}
+\title{Read an aligned sequence file (FASTA or NEXUS)}
 \usage{
-read_alignment(file)
+read_alignment(file, format = c("auto", "fasta", "nexus"))
 }
 \arguments{
-\item{file}{Path to a FASTA file.}
+\item{file}{Path to the alignment file.}
+
+\item{format}{\code{"auto"}, \code{"fasta"} or \code{"nexus"}.}
 }
 \value{
 A character matrix of upper-case bases; row names are the sequence
 labels.
 }
 \description{
-Reads aligned DNA sequences from a FASTA file into a character matrix with
-one row per sequence and one column per site.
+Reads aligned DNA sequences into a character matrix with one row per
+sequence and one column per site. Two formats are accepted:
+}
+\details{
+\itemize{
+\item \strong{FASTA} (\code{.fasta}, \code{.fas}, \code{.fa}, \code{.fna}): sequences must already be
+aligned (equal length).
+\item \strong{NEXUS} (\code{.nex}, \code{.nexus}, \code{.nxs}): the \code{DATA} or \code{CHARACTERS} block is
+read. Sequential and interleaved matrices, quoted taxon names, comments,
+and the \code{MISSING}, \code{GAP} and \code{MATCHCHAR} format symbols are supported.
+}
+
+With \code{format = "auto"} the format is taken from the file extension, or
+from the contents (\verb{#NEXUS} on the first line) if the extension is not
+recognised.
 }
 \examples{
 f <- system.file("extdata", "toy.fasta", package = "tcsR")
 aln <- read_alignment(f)
 dim(aln)
+nx <- system.file("extdata", "toy.nex", package = "tcsR")
+identical(read_alignment(nx), aln)
 }

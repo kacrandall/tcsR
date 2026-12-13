@@ -33,6 +33,7 @@ aln <- read_alignment(f)
 pop <- sub(".*_", "", rownames(aln))
 
 net <- tcs(f, pop = pop)          # 95% parsimony limit
+tcs("my_alignment.nex")           # aligned FASTA (.fasta) or NEXUS (.nex)
 net
 summary(net)                      # frequencies, degree, outgroup weights
 plot(net)                         # ggplot2, pie charts by population

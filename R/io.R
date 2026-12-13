@@ -1,9 +1,20 @@
-#' Read a FASTA alignment
+#' Read an aligned sequence file (FASTA or NEXUS)
 #'
-#' Reads aligned DNA sequences from a FASTA file into a character matrix with
-#' one row per sequence and one column per site.
+#' Reads aligned DNA sequences into a character matrix with one row per
+#' sequence and one column per site. Two formats are accepted:
 #'
-#' @param file Path to a FASTA file.
+#' * **FASTA** (`.fasta`, `.fas`, `.fa`, `.fna`): sequences must already be
+#'   aligned (equal length).
+#' * **NEXUS** (`.nex`, `.nexus`, `.nxs`): the `DATA` or `CHARACTERS` block is
+#'   read. Sequential and interleaved matrices, quoted taxon names, comments,
+#'   and the `MISSING`, `GAP` and `MATCHCHAR` format symbols are supported.
+#'
+#' With `format = "auto"` the format is taken from the file extension, or
+#' from the contents (`#NEXUS` on the first line) if the extension is not
+#' recognised.
+#'
+#' @param file Path to the alignment file.
+#' @param format `"auto"`, `"fasta"` or `"nexus"`.
 #' @return A character matrix of upper-case bases; row names are the sequence
 #'   labels.
 #' @export
@@ -11,7 +22,27 @@
 #' f <- system.file("extdata", "toy.fasta", package = "tcsR")
 #' aln <- read_alignment(f)
 #' dim(aln)
-read_alignment <- function(file) {
+#' nx <- system.file("extdata", "toy.nex", package = "tcsR")
+#' identical(read_alignment(nx), aln)
+read_alignment <- function(file, format = c("auto", "fasta", "nexus")) {
+  format <- match.arg(format)
+  if (!file.exists(file)) stop("file not found: ", file)
+  if (format == "auto") format <- .detect_format(file)
+  switch(format, fasta = .read_fasta(file), nexus = .read_nexus(file))
+}
+
+.detect_format <- function(file) {
+  ext <- tolower(sub(".*\\.", "", basename(file)))
+  if (ext %in% c("nex", "nexus", "nxs")) return("nexus")
+  if (ext %in% c("fasta", "fas", "fa", "fna")) return("fasta")
+  first <- trimws(readLines(file, n = 1L, warn = FALSE))
+  if (length(first) && toupper(first) == "#NEXUS") return("nexus")
+  if (length(first) && startsWith(first, ">")) return("fasta")
+  stop("cannot tell the format of ", file,
+       ": use an aligned FASTA (.fasta) or NEXUS (.nex) file")
+}
+
+.read_fasta <- function(file) {
   lines <- readLines(file, warn = FALSE)
   lines <- trimws(lines)
   lines <- lines[nzchar(lines)]
@@ -20,8 +51,116 @@ read_alignment <- function(file) {
   ids <- sub("^>\\s*", "", lines[hdr])
   ids <- sub("\\s.*$", "", ids)
   grp <- cumsum(hdr)
-  seqs <- vapply(split(lines[!hdr], grp[!hdr]), paste, character(1), collapse = "")
+  seqs <- vapply(split(lines[!hdr], grp[!hdr]), paste, character(1),
+                 collapse = "")
   as_alignment(stats::setNames(seqs, ids))
+}
+
+.read_nexus <- function(file) {
+  txt <- paste(readLines(file, warn = FALSE), collapse = "\n")
+  if (!grepl("^\\s*#NEXUS", txt, ignore.case = TRUE)) {
+    stop(file, " does not start with #NEXUS")
+  }
+  # Strip comments [ ... ] (including nested ones).
+  repeat {
+    new <- gsub("\\[[^][]*\\]", "", txt)
+    if (identical(new, txt)) break
+    txt <- new
+  }
+  m <- regexpr("(?is)begin\\s+(data|characters)\\s*;.*?\\bend(block)?\\s*;",
+               txt, perl = TRUE)
+  if (m < 0) stop("no DATA or CHARACTERS block found in ", file)
+  block <- regmatches(txt, m)
+
+  opt <- function(key, default) {
+    r <- regmatches(block, regexec(paste0("(?i)\\b", key,
+                                          "\\s*=\\s*(\\S)"), block,
+                                   perl = TRUE))[[1]]
+    if (length(r) == 2) r[2] else default
+  }
+  num <- function(key) {
+    r <- regmatches(block, regexec(paste0("(?i)\\b", key,
+                                          "\\s*=\\s*([0-9]+)"), block,
+                                   perl = TRUE))[[1]]
+    if (length(r) == 2) as.integer(r[2]) else NA_integer_
+  }
+  missing_sym <- opt("missing", "?")
+  gap_sym <- opt("gap", "-")
+  match_sym <- opt("matchchar", NA)
+  nchar_decl <- num("nchar")
+  dtype <- tolower(opt("datatype", "d"))
+  if (!dtype %in% c("d", "n", "r")) {
+    stop("only DNA/nucleotide NEXUS data are supported (DATATYPE=DNA)")
+  }
+  interleaved <- grepl("(?i)\\binterleave(\\s*=\\s*yes)?\\b", block,
+                       perl = TRUE) &&
+    !grepl("(?i)\\binterleave\\s*=\\s*no\\b", block, perl = TRUE)
+
+  mm <- regexpr("(?is)\\bmatrix\\b(.*?);", block, perl = TRUE)
+  if (mm < 0) stop("no MATRIX found in ", file)
+  mat <- sub("(?is)^matrix", "", regmatches(block, mm), perl = TRUE)
+  mat <- sub(";\\s*$", "", mat)
+  lines <- trimws(strsplit(mat, "\n", fixed = TRUE)[[1]])
+  lines <- lines[nzchar(lines)]
+
+  # Split a line into (name, rest), honouring 'quoted names'.
+  split_line <- function(l) {
+    if (startsWith(l, "'")) {
+      ch <- strsplit(l, "", fixed = TRUE)[[1]]
+      i <- 2L
+      while (i <= length(ch)) {
+        if (ch[i] == "'") {
+          if (i < length(ch) && ch[i + 1L] == "'") { i <- i + 2L; next }
+          break
+        }
+        i <- i + 1L
+      }
+      nm <- gsub("''", "'", substr(l, 2L, i - 1L), fixed = TRUE)
+      rest <- substring(l, i + 1L)
+    } else {
+      nm <- sub("\\s.*$", "", l)
+      rest <- if (grepl("\\s", l)) sub("^\\S+\\s+", "", l) else ""
+    }
+    list(name = nm, seq = gsub("\\s", "", rest))
+  }
+
+  seqs <- character(0)
+  if (interleaved || is.na(nchar_decl)) {
+    for (l in lines) {
+      p <- split_line(l)
+      seqs[p$name] <- paste0(if (is.na(seqs[p$name])) "" else seqs[p$name],
+                             p$seq)
+    }
+  } else {
+    # Sequential: a taxon's sequence may wrap across lines.
+    cur <- NULL
+    for (l in lines) {
+      if (is.null(cur) || nchar(seqs[cur]) >= nchar_decl) {
+        p <- split_line(l)
+        cur <- p$name
+        seqs[cur] <- p$seq
+      } else {
+        seqs[cur] <- paste0(seqs[cur], gsub("\\s", "", l))
+      }
+    }
+  }
+  if (!length(seqs)) stop("empty MATRIX in ", file)
+  if (!is.na(nchar_decl) && any(nchar(seqs) != nchar_decl)) {
+    bad <- names(seqs)[nchar(seqs) != nchar_decl]
+    stop("sequence length differs from NCHAR=", nchar_decl, " for: ",
+         paste(utils::head(bad, 5), collapse = ", "))
+  }
+  aln <- do.call(rbind, strsplit(toupper(seqs), "", fixed = TRUE))
+  rownames(aln) <- names(seqs)
+  if (!is.na(match_sym)) {
+    for (i in seq_len(nrow(aln))[-1]) {
+      hit <- aln[i, ] == toupper(match_sym)
+      aln[i, hit] <- aln[1, hit]
+    }
+  }
+  aln[aln == toupper(missing_sym)] <- "?"
+  aln[aln == toupper(gap_sym)] <- "-"
+  as_alignment(aln)
 }
 
 #' Coerce sequences to an alignment matrix
@@ -49,7 +188,7 @@ as_alignment <- function(x) {
     x <- toupper(x)
     if (is.null(rownames(x))) rownames(x) <- paste0("seq", seq_len(nrow(x)))
   } else {
-    stop("unsupported input: give a FASTA path to read_alignment(), a named ",
+    stop("unsupported input: give an aligned FASTA or NEXUS file path, a named ",
          "character vector, a character matrix, or an ape DNAbin object")
   }
   if (anyDuplicated(rownames(x))) stop("sequence labels must be unique")
