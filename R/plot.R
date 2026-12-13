@@ -110,7 +110,7 @@ plot.tcs_network <- function(x, interactive = FALSE, labels = TRUE,
   mem <- h$members[match(v$name, h$id)]
   title <- ifelse(
     sampled,
-    sprintf("<b>%s</b><br>n = %d<br>%s", v$name, v$frequency,
+    sprintf("<b>%s</b><br>n = %s<br>%s", v$name, format(signif(v$frequency, 3)),
             vapply(mem, function(m) paste(utils::head(m, 25), collapse = ", "),
                    character(1))),
     sprintf("%s (inferred intermediate)", v$name))

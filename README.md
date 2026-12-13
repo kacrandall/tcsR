@@ -10,8 +10,9 @@ Crandall 2000). It is being built in four steps:
    connection limit, an optional relaxed mode that joins all data into one
    network, inference of unsampled intermediate haplotypes, gaps and
    ambiguity handling, outgroup weights, and static or interactive plots.
-2. NGS front end: haplotype calling from FASTQ/BAM with several callers and
-   haplotype frequencies.
+2. **NGS front end**: read mapping, read-based diversity, haplotype calling
+   with CliqueSNV, PredictHaplo or ShoRAH (chosen automatically from
+   diversity), and haplotype frequencies that feed straight into `tcs()`.
 3. Association testing: tree scanning (Templeton et al. 2005), nested clade
    analysis, and omeClust (via reticulate), with permutation tests.
 4. Shiny app, vignettes and release to CRAN or Bioconductor.
@@ -40,6 +41,44 @@ plot(net, interactive = TRUE)     # zoomable visNetwork widget
 tcs(f, limit = 1, connect_all = TRUE)   # relaxed: one network, long joins dashed
 export_network(net, "net.gml")          # Cytoscape / yEd
 ```
+
+## From NGS reads to a network
+
+The haplotype callers and mappers are external programs. Install the ones
+you need, for example with conda:
+`conda install -c bioconda minimap2 samtools cliquesnv predicthaplo shorah`.
+For a CliqueSNV jar, use `options(tcsR.cliquesnv_jar = "/path/clique-snv.jar")`.
+
+```r
+bam  <- map_reads("s1_R1.fastq.gz", "s1_R2.fastq.gz", reference = "ref.fasta",
+                  sample = "s1", threads = 8)
+read_diversity(bam, "ref.fasta")          # pi from the reads
+calls <- call_haplotypes(bam, "ref.fasta", caller = "auto")   # picks the caller
+both  <- call_haplotypes(bam, "ref.fasta", caller = c("cliquesnv", "predicthaplo"))
+
+# Several samples (hosts) in one network; pies show which samples share haplotypes
+inp <- combine_calls(calls_s1, calls_s2, calls_s3)
+net <- tcs(inp$sequences, weights = inp$weights, pop = inp$pop)
+
+# Output produced outside R can be read directly
+read_calls("snv_output/reads.fasta", "cliquesnv")
+read_calls("ph_1_2263.fas", "predicthaplo")
+read_calls("support/w-ref-1-2263.reads-support.fas", "shorah")
+```
+
+How `caller = "auto"` chooses, based on Eliseev, Gibson et al. (2020):
+
+| read diversity (pi) | caller | reason in the paper |
+|---|---|---|
+| < 0.005 (low) | CliqueSNV | most accurate at low mutation rates |
+| 0.005-0.05 (HIV-1-like) | PredictHaplo, then CliqueSNV | best precision, recall and UniFrac |
+| > 0.05 (high) | PredictHaplo, with a warning | all callers lose accuracy |
+| `goal = "count"` | ShoRAH | closest to the true number of haplotypes |
+
+The pi cut-offs are provisional translations of the paper's mutation-rate
+scenarios and can be changed with `recommend_caller(thresholds = ...)`.
+PEHaplo and SAVAGE are not wrapped because they produce contigs without
+frequencies rather than full-length haplotypes.
 
 ## How it works
 

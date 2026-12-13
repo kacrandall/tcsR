@@ -5,7 +5,7 @@
   vert <- data.frame(
     name = c(hap_ids, inter_ids),
     type = rep(c("sampled", "intermediate"), c(k, n - k)),
-    frequency = c(freq, integer(n - k)),
+    frequency = c(freq, numeric(n - k)),
     stringsAsFactors = FALSE
   )
   e <- net$edges
@@ -29,7 +29,7 @@ print.tcs_network <- function(x, ...) {
   n_net <- length(unique(h$network))
   cat("TCS statistical parsimony network\n")
   cat(sprintf("  %d sequences, %d sites, %d haplotypes\n",
-              sum(h$frequency), x$settings$n_sites, nrow(h)))
+              length(x$assignment), x$settings$n_sites, nrow(h)))
   if (isTRUE(x$settings$fixed_limit)) {
     cat(sprintf("  connection limit: %d steps (set by user)\n", x$limit))
   } else {

@@ -47,11 +47,24 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// pileup_counts
+IntegerMatrix pileup_counts(const CharacterVector& bases, const CharacterVector& ref);
+RcppExport SEXP _tcsR_pileup_counts(SEXP basesSEXP, SEXP refSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const CharacterVector& >::type bases(basesSEXP);
+    Rcpp::traits::input_parameter< const CharacterVector& >::type ref(refSEXP);
+    rcpp_result_gen = Rcpp::wrap(pileup_counts(bases, ref));
+    return rcpp_result_gen;
+END_RCPP
+}
 
 static const R_CallMethodDef CallEntries[] = {
     {"_tcsR_pairwise_diff", (DL_FUNC) &_tcsR_pairwise_diff, 1},
     {"_tcsR_diff_to_all", (DL_FUNC) &_tcsR_diff_to_all, 3},
     {"_tcsR_bfs_dist", (DL_FUNC) &_tcsR_bfs_dist, 3},
+    {"_tcsR_pileup_counts", (DL_FUNC) &_tcsR_pileup_counts, 2},
     {NULL, NULL, 0}
 };
 

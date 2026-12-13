@@ -26,6 +26,10 @@
 #' @param pop Optional grouping of the sequences (for example population or
 #'   location): a vector in the same order as the sequences, or a named vector
 #'   keyed by sequence label.
+#' @param weights Optional non-negative weight per sequence (same order as the
+#'   sequences, or named by label), such as haplotype frequencies or read
+#'   counts from NGS haplotype calling. Haplotype frequencies and population
+#'   tables then sum weights instead of counting sequences.
 #' @return An object of class `tcs_network`.
 #' @references
 #' Templeton AR, Crandall KA, Sing CF (1992) Genetics 132:619-633.
@@ -37,7 +41,8 @@
 #' net
 tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
                 gaps = c("missing", "fifth"),
-                ambiguity = c("missing", "compatible"), pop = NULL) {
+                ambiguity = c("missing", "compatible"), pop = NULL,
+                weights = NULL) {
   gaps <- match.arg(gaps)
   ambiguity <- match.arg(ambiguity)
   if (is.character(x) && length(x) == 1L && is.null(dim(x)) && file.exists(x)) {
@@ -50,7 +55,18 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
   H <- code[col$rep, , drop = FALSE]
   k <- nrow(H)
   hap_ids <- sprintf("H%0*d", nchar(k), seq_len(k))
-  freq <- tabulate(col$membership, nbins = k)
+  if (is.null(weights)) {
+    w <- rep(1, nrow(aln))
+  } else {
+    w <- if (!is.null(names(weights))) weights[rownames(aln)] else weights
+    if (length(w) != nrow(aln) || anyNA(w) || any(w < 0)) {
+      stop("`weights` must give one non-negative value per sequence")
+    }
+    w <- as.numeric(w)
+  }
+  freq <- as.numeric(tapply(w, factor(col$membership, levels = seq_len(k)),
+                            sum))
+  freq[is.na(freq)] <- 0
   members <- split(rownames(aln), factor(col$membership, levels = seq_len(k)))
 
   plim <- parsimony_limit(ncol(aln), prob = prob)
@@ -64,8 +80,12 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
   if (!is.null(pop)) {
     if (!is.null(names(pop))) pop <- pop[rownames(aln)]
     if (length(pop) != nrow(aln)) stop("`pop` must have one entry per sequence")
-    pop_table <- table(factor(hap_ids[col$membership], levels = hap_ids),
-                       pop, dnn = c("haplotype", "group"))
+    pop_table <- stats::xtabs(
+      w ~ haplotype + group,
+      data = data.frame(w = w,
+                        haplotype = factor(hap_ids[col$membership],
+                                           levels = hap_ids),
+                        group = pop))
   }
 
   g <- .as_graph(net, hap_ids, freq, members, col$ambiguous)
@@ -82,6 +102,7 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
     stringsAsFactors = FALSE
   )
   haplotypes$members <- I(unname(members))
+  rownames(haplotypes) <- NULL
   igraph::V(g)$network <- as.integer(factor(comp))
 
   structure(list(
@@ -97,7 +118,8 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
     pop_table = pop_table,
     settings = list(prob = prob, fixed_limit = !is.null(limit),
                     connect_all = connect_all, gaps = gaps,
-                    ambiguity = ambiguity, n_sites = ncol(aln))
+                    ambiguity = ambiguity, n_sites = ncol(aln),
+                    weighted = !is.null(weights))
   ), class = "tcs_network")
 }
 

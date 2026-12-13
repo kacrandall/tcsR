@@ -11,7 +11,8 @@ tcs(
   connect_all = FALSE,
   gaps = c("missing", "fifth"),
   ambiguity = c("missing", "compatible"),
-  pop = NULL
+  pop = NULL,
+  weights = NULL
 )
 }
 \arguments{
@@ -38,6 +39,11 @@ the bases it represents.}
 \item{pop}{Optional grouping of the sequences (for example population or
 location): a vector in the same order as the sequences, or a named vector
 keyed by sequence label.}
+
+\item{weights}{Optional non-negative weight per sequence (same order as the
+sequences, or named by label), such as haplotype frequencies or read
+counts from NGS haplotype calling. Haplotype frequencies and population
+tables then sum weights instead of counting sequences.}
 }
 \value{
 An object of class \code{tcs_network}.

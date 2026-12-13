@@ -13,3 +13,7 @@
     .Call(`_tcsR_bfs_dist`, adj, src, n)
 }
 
+.pileup_counts <- function(bases, ref) {
+    .Call(`_tcsR_pileup_counts`, bases, ref)
+}
+
