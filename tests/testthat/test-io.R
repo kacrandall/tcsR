@@ -47,3 +47,21 @@ test_that("NEXUS reader agrees with ape on a sequential file", {
   nx <- read_alignment(f)
   expect_equal(nx, fa)
 })
+
+test_that("old Mac (CR-only) line endings and MacClade-style comments are read", {
+  f <- tempfile(fileext = ".nex")
+  txt <- paste(c(
+    "#NEXUS ", "[MacClade 4.08 registered to someone]", "", "",
+    "BEGIN DATA;", "\tDIMENSIONS  NTAX=3 NCHAR=10;",
+    "\tFORMAT DATATYPE=DNA  MISSING=? GAP=- ;", "MATRIX",
+    "[            10 ]", "[            .  ]", "",
+    "seqA  ACGTACGTAC  [10]", "seqB  ACGTACGTA-  [9]", "seqC  ACG?ACGTTC  [9]",
+    ";", "END;", "", "BEGIN MacClade;", "\tVersion 4.0  84;", "END;"),
+    collapse = "\r")
+  writeBin(charToRaw(txt), f)
+  aln <- read_alignment(f)
+  expect_equal(dim(aln), c(3L, 10L))
+  expect_equal(rownames(aln), c("seqA", "seqB", "seqC"))
+  expect_equal(unname(aln[2, 10]), "-")
+  expect_equal(nrow(tcs(f)$haplotypes), 2)  # seqB differs from seqA only by a gap
+})
