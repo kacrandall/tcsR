@@ -64,8 +64,19 @@ plot.tcs_network <- function(x, interactive = FALSE, labels = TRUE,
       data = pt,
       ggplot2::aes(x0 = .data$x0, y0 = .data$y0, r0 = 0, r = .data$r,
                    start = .data$start, end = .data$end, fill = .data$group),
-      colour = "white") +
+      colour = NA) +
       ggplot2::labs(fill = NULL)
+    # Thin white dividers only between slices of multi-group pies.
+    multi <- pt[stats::ave(pt$Freq, pt$haplotype, FUN = length) > 1, ]
+    if (nrow(multi)) {
+      multi$xend <- multi$x0 + multi$r * sin(multi$start)
+      multi$yend <- multi$y0 + multi$r * cos(multi$start)
+      p <- p + ggplot2::geom_segment(
+        data = multi,
+        ggplot2::aes(x = .data$x0, y = .data$y0, xend = .data$xend,
+                     yend = .data$yend),
+        colour = "white", linewidth = 0.4)
+    }
     if (!is.null(palette)) p <- p + ggplot2::scale_fill_manual(values = palette)
   } else {
     p <- p + ggforce::geom_circle(
