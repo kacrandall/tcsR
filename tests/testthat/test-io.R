@@ -77,3 +77,8 @@ test_that("the A. alacalufi 16S MacClade file reads and gives the expected netwo
   expect_equal(sort(colnames(net$pop_table)),
                c("Amarillo", "Coinco", "Ralun", "Riesco", "Rosselot", "Yaldad"))
 })
+
+test_that("a NEXUS file is read even when format = 'fasta' is forced", {
+  f <- system.file("extdata", "toy.nex", package = "tcsR")
+  expect_equal(nrow(read_alignment(f, format = "fasta")), 8)
+})

@@ -44,6 +44,9 @@ read_alignment <- function(file, format = c("auto", "fasta", "nexus")) {
 
 .read_fasta <- function(file) {
   lines <- readLines(file, warn = FALSE)
+  if (length(lines) && grepl("^\\s*#NEXUS", lines[1], ignore.case = TRUE)) {
+    return(.read_nexus(file))
+  }
   lines <- trimws(lines)
   lines <- lines[nzchar(lines)]
   hdr <- startsWith(lines, ">")
