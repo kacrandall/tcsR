@@ -1,0 +1,147 @@
+#' Plot a TCS network
+#'
+#' Draws the haplotype network. Sampled haplotypes are circles whose area is
+#' proportional to frequency. When the network was built with `pop`, they
+#' are pie charts of group membership. Unsampled intermediate haplotypes are
+#' small dots, and connections beyond the parsimony limit (relaxed mode) are
+#' dashed.
+#'
+#' @param x A `tcs_network`.
+#' @param interactive If `TRUE`, returns an interactive `visNetwork` widget
+#'   (zoom, drag, hover for members); otherwise a `ggplot2` plot.
+#' @param labels Show haplotype labels (static plot).
+#' @param layout Layout function taking an igraph graph and returning a
+#'   two-column matrix. The default is stress majorisation, which keeps
+#'   one-step edges at near-equal length.
+#' @param palette Optional vector of colours for the groups.
+#' @param seed Random seed for the layout.
+#' @param ... Unused.
+#' @return A `ggplot` object or a `visNetwork` htmlwidget.
+#' @export
+plot.tcs_network <- function(x, interactive = FALSE, labels = TRUE,
+                             layout = NULL, palette = NULL, seed = 1, ...) {
+  if (interactive) return(.plot_interactive(x, palette = palette))
+  for (p in c("ggplot2", "ggforce")) {
+    if (!requireNamespace(p, quietly = TRUE)) {
+      stop("install the '", p, "' package for static plots")
+    }
+  }
+  g <- x$graph
+  xy <- .layout(g, layout, seed)
+  v <- igraph::as_data_frame(g, what = "vertices")
+  v$x <- xy[, 1]
+  v$y <- xy[, 2]
+  sampled <- v$type == "sampled"
+  maxf <- max(v$frequency[sampled])
+  v$r <- ifelse(sampled, 0.18 + 0.32 * sqrt(v$frequency / maxf), 0.06)
+
+  el <- igraph::as_edgelist(g, names = FALSE)
+  e <- data.frame(x = xy[el[, 1], 1], y = xy[el[, 1], 2],
+                  xend = xy[el[, 2], 1], yend = xy[el[, 2], 2],
+                  beyond = igraph::E(g)$beyond_limit)
+
+  p <- ggplot2::ggplot() +
+    ggplot2::geom_segment(
+      data = e,
+      ggplot2::aes(x = .data$x, y = .data$y, xend = .data$xend,
+                   yend = .data$yend, linetype = .data$beyond),
+      colour = "grey45", linewidth = 0.5, show.legend = FALSE) +
+    ggplot2::scale_linetype_manual(values = c(`FALSE` = "solid",
+                                              `TRUE` = "22"))
+
+  vs <- v[sampled, ]
+  if (!is.null(x$pop_table)) {
+    pt <- as.data.frame(x$pop_table, stringsAsFactors = FALSE)
+    pt <- pt[pt$Freq > 0, ]
+    pt <- pt[order(match(pt$haplotype, vs$name), pt$group), ]
+    tot <- stats::ave(pt$Freq, pt$haplotype, FUN = sum)
+    cum <- stats::ave(pt$Freq, pt$haplotype, FUN = cumsum)
+    pt$end <- 2 * pi * cum / tot
+    pt$start <- pt$end - 2 * pi * pt$Freq / tot
+    m <- match(pt$haplotype, vs$name)
+    pt$x0 <- vs$x[m]; pt$y0 <- vs$y[m]; pt$r <- vs$r[m]
+    p <- p + ggforce::geom_arc_bar(
+      data = pt,
+      ggplot2::aes(x0 = .data$x0, y0 = .data$y0, r0 = 0, r = .data$r,
+                   start = .data$start, end = .data$end, fill = .data$group),
+      colour = "white") +
+      ggplot2::labs(fill = NULL)
+    if (!is.null(palette)) p <- p + ggplot2::scale_fill_manual(values = palette)
+  } else {
+    p <- p + ggforce::geom_circle(
+      data = vs, ggplot2::aes(x0 = .data$x, y0 = .data$y, r = .data$r),
+      fill = "#3B7BBF", colour = "white")
+  }
+  vi <- v[!sampled, ]
+  if (nrow(vi)) {
+    p <- p + ggforce::geom_circle(
+      data = vi, ggplot2::aes(x0 = .data$x, y0 = .data$y, r = .data$r),
+      fill = "grey20", colour = NA)
+  }
+  if (labels) {
+    p <- p + ggplot2::geom_text(
+      data = vs, ggplot2::aes(x = .data$x, y = .data$y + .data$r + 0.12,
+                              label = .data$name),
+      size = 3, colour = "grey20")
+  }
+  p + ggplot2::coord_equal() + ggplot2::theme_void() +
+    ggplot2::theme(legend.position = "right")
+}
+
+.layout <- function(g, layout, seed) {
+  set.seed(seed)
+  if (is.function(layout)) return(layout(g))
+  if (igraph::vcount(g) == 1L) return(matrix(0, 1, 2))
+  if (requireNamespace("graphlayouts", quietly = TRUE)) {
+    graphlayouts::layout_with_stress(g)
+  } else {
+    igraph::layout_with_kk(g)
+  }
+}
+
+.plot_interactive <- function(x, palette = NULL) {
+  if (!requireNamespace("visNetwork", quietly = TRUE)) {
+    stop("install the 'visNetwork' package for interactive plots")
+  }
+  g <- x$graph
+  v <- igraph::as_data_frame(g, what = "vertices")
+  sampled <- v$type == "sampled"
+  h <- x$haplotypes
+  mem <- h$members[match(v$name, h$id)]
+  title <- ifelse(
+    sampled,
+    sprintf("<b>%s</b><br>n = %d<br>%s", v$name, v$frequency,
+            vapply(mem, function(m) paste(utils::head(m, 25), collapse = ", "),
+                   character(1))),
+    sprintf("%s (inferred intermediate)", v$name))
+  nodes <- data.frame(
+    id = v$name,
+    label = ifelse(sampled, v$name, ""),
+    title = title,
+    value = ifelse(sampled, v$frequency, 0),
+    shape = ifelse(sampled, "dot", "dot"),
+    color = ifelse(sampled, "#3B7BBF", "#333333"),
+    size = ifelse(sampled, 12 + 18 * sqrt(v$frequency / max(v$frequency)), 4),
+    stringsAsFactors = FALSE)
+  if (!is.null(x$pop_table)) {
+    pt <- x$pop_table
+    major <- colnames(pt)[apply(pt, 1, which.max)]
+    grp <- unique(colnames(pt))
+    cols <- if (is.null(palette)) grDevices::hcl.colors(length(grp), "Dark 3")
+            else palette
+    names(cols) <- grp
+    i <- match(rownames(pt), nodes$id)
+    nodes$color[i] <- cols[major]
+    nodes$title[i] <- paste0(nodes$title[i], "<br>",
+      apply(pt, 1, function(r) paste(names(r)[r > 0], r[r > 0], sep = ": ",
+                                    collapse = "<br>")))
+  }
+  ed <- igraph::as_data_frame(g, what = "edges")
+  edges <- data.frame(from = ed$from, to = ed$to, dashes = ed$beyond_limit,
+                      color = "#888888")
+  visNetwork::visNetwork(nodes, edges) |>
+    visNetwork::visNodes(scaling = list(min = 4, max = 30)) |>
+    visNetwork::visPhysics(solver = "forceAtlas2Based",
+                           stabilization = list(iterations = 300)) |>
+    visNetwork::visOptions(highlightNearest = TRUE)
+}

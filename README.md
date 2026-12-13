@@ -1,0 +1,106 @@
+# tcsR
+
+Statistical parsimony haplotype networks (TCS) in R, with modern extensions.
+
+`tcsR` estimates gene genealogies by statistical parsimony following
+Templeton, Crandall & Sing (1992) and the TCS program (Clement, Posada &
+Crandall 2000). It is being built in four steps:
+
+1. **Core TCS engine** (this release): statistical parsimony with the 95%
+   connection limit, an optional relaxed mode that joins all data into one
+   network, inference of unsampled intermediate haplotypes, gaps and
+   ambiguity handling, outgroup weights, and static or interactive plots.
+2. NGS front end: haplotype calling from FASTQ/BAM with several callers and
+   haplotype frequencies.
+3. Association testing: tree scanning (Templeton et al. 2005), nested clade
+   analysis, and omeClust (via reticulate), with permutation tests.
+4. Shiny app, vignettes and release to CRAN or Bioconductor.
+
+## Install
+
+```r
+# install.packages("remotes")
+remotes::install_github("kacrandall/tcsR")
+```
+
+## Quick start
+
+```r
+library(tcsR)
+f <- system.file("extdata", "toy.fasta", package = "tcsR")
+aln <- read_alignment(f)
+pop <- sub(".*_", "", rownames(aln))
+
+net <- tcs(f, pop = pop)          # 95% parsimony limit
+net
+summary(net)                      # frequencies, degree, outgroup weights
+plot(net)                         # ggplot2, pie charts by population
+plot(net, interactive = TRUE)     # zoomable visNetwork widget
+
+tcs(f, limit = 1, connect_all = TRUE)   # relaxed: one network, long joins dashed
+export_network(net, "net.gml")          # Cytoscape / yEd
+```
+
+## How it works
+
+* **Haplotypes.** Identical sequences are collapsed. A sequence with missing
+  data joins a haplotype only if it is compatible with exactly one more
+  complete haplotype (as in TCS). Gaps are missing data by default
+  (`gaps = "fifth"` makes them a fifth state). IUPAC ambiguity codes are
+  missing data by default (`ambiguity = "compatible"` matches them against the
+  bases they stand for).
+* **Connection limit.** The probability of parsimony for `j` steps uses
+  Equations 6-8 of Templeton et al. (1992) with the Pitman estimator. It is
+  integrated on the log scale around the mode, so it stays exact for very long
+  alignments (checked against brute-force integration in the tests).
+* **Network.** Haplotypes are joined level by level in order of increasing
+  distance. Any pair that is not yet in the same network at that level is
+  connected, so equally parsimonious alternatives show up as loops.
+  Connections longer than one step pass through intermediate sequences. Those
+  intermediates are reconstructed as real sequences, and any already present
+  in the network are reused. This lets one missing ancestor be shared, so
+  three tips that are each two steps from an unsampled ancestor form a star
+  rather than a triangle.
+* **Relaxed mode.** `connect_all = TRUE` keeps joining networks past the
+  limit. Those edges are flagged `beyond_limit` and drawn dashed.
+
+## Benchmarks (step 1)
+
+Simulated coalescent alignments (`inst/benchmarks/benchmark.R`). Times are
+elapsed seconds on a small cloud container.
+
+| sequences | sites | haplotypes | limit | tcsR | pegas::haploNet | haplotypes::parsimnet |
+|---:|---:|---:|---:|---:|---:|---:|
+| 100 | 1000 | 18 | 13 | 0.03 | 0.003 | 0.14 |
+| 500 | 1000 | 31 | 13 | 0.11 | 0.004 | 2.2 |
+| 1000 | 1500 | 31 | 17 | 0.30 | 0.007 | 9.4 |
+| 2000 | 1500 | 41 | 17 | 0.68 | 0.012 | 36.3 |
+| 500 | 1000 | 117 | 13 | 0.33 | 0.11 | 12.1 |
+| 1000 | 1000 | 140 | 13 | 0.42 | 0.21 | 59.2 |
+
+`pegas::haploNet` is faster because it only lists links and does not
+reconstruct intermediate haplotypes. `tcsR` builds the full TCS-style network
+with intermediates and is 5-140 times faster than `haplotypes::parsimnet`.
+
+## Known differences and open validation items
+
+* For long alignments, `tcsR`'s connection limit can differ by one or two
+  steps from `haplotypes`/`pegas` (for example 13 vs 12 at 1000 sites). Their
+  numerical integration over (0, 1) loses accuracy as the likelihood becomes
+  sharply peaked. `tcsR`'s values match brute-force integration. This needs
+  confirming against TCS 1.21 output.
+* Outgroup weights use a provisional formula (the average of frequency share
+  and connection share). They will be matched to TCS 1.21 on the validation
+  data sets.
+
+## References
+
+* Templeton AR, Crandall KA, Sing CF (1992) A cladistic analysis of
+  phenotypic associations with haplotypes inferred from restriction
+  endonuclease mapping and DNA sequence data. III. Cladogram estimation.
+  *Genetics* 132:619-633.
+* Clement M, Posada D, Crandall KA (2000) TCS: a computer program to
+  estimate gene genealogies. *Molecular Ecology* 9:1657-1659.
+* Castelloe J, Templeton AR (1994) Root probabilities for intraspecific gene
+  trees under neutral coalescent theory. *Mol Phylogenet Evol* 3:102-113.
+* Templeton AR et al. (2005) Tree scanning. *Genetics* 169:441-453.

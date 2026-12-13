@@ -1,0 +1,73 @@
+test_that("identical sequences collapse and missing data merge into one haplotype", {
+  b <- base_seq(60)
+  x <- c(a = b, b = b, c = mutate_at(b, 1), d = mutate_at(b, 60, "N"))
+  net <- tcs(x)
+  expect_equal(nrow(net$haplotypes), 2)
+  expect_equal(sort(net$haplotypes$frequency), c(1, 3))
+  expect_equal(unname(net$assignment[c("a", "b", "d")]), rep("H1", 3))
+})
+
+test_that("a missing common ancestor is inferred once and shared (star, not triangle)", {
+  b <- base_seq()
+  x <- c(t1 = mutate_at(b, 1:2), t2 = mutate_at(b, 3:4), t3 = mutate_at(b, 5:6))
+  net <- tcs(x)
+  g <- net$graph
+  expect_equal(loops(g), 0)
+  expect_equal(sum(igraph::V(g)$type == "intermediate"), 4)
+  hub <- which(net$sequences == b)
+  expect_length(hub, 1)
+  expect_equal(igraph::degree(g)[[names(net$sequences)[hub]]], 3)
+})
+
+test_that("alternative one-step connections form a loop", {
+  b <- base_seq(60)
+  x <- c(a = b, b = mutate_at(b, 1), c = mutate_at(b, 2), d = mutate_at(b, 1:2))
+  net <- tcs(x)
+  expect_equal(loops(net$graph), 1)
+  expect_equal(igraph::ecount(net$graph), 4)
+})
+
+test_that("networks beyond the limit stay separate unless connect_all", {
+  b <- base_seq(100)
+  far <- mutate_at(b, 1:30)
+  x <- c(a = b, b = mutate_at(b, 50), c = far, d = mutate_at(far, 60))
+  net <- tcs(x)
+  expect_equal(length(unique(net$haplotypes$network)), 2)
+  expect_equal(igraph::components(net$graph)$no, 2)
+
+  net2 <- tcs(x, connect_all = TRUE)
+  expect_equal(igraph::components(net2$graph)$no, 1)
+  expect_true(any(igraph::E(net2$graph)$beyond_limit))
+  # the long joining path is a chain of 30 unit steps between the groups
+  expect_equal(sum(igraph::E(net2$graph)$beyond_limit), 30)
+})
+
+test_that("gaps can be missing data or a fifth state", {
+  b <- base_seq(60)
+  x <- c(a = b, b = sub("^A", "-", b))
+  expect_equal(nrow(tcs(x)$haplotypes), 1)
+  expect_equal(nrow(tcs(x, gaps = "fifth")$haplotypes), 2)
+})
+
+test_that("population table and export work", {
+  f <- system.file("extdata", "toy.fasta", package = "tcsR")
+  aln <- read_alignment(f)
+  net <- tcs(f, pop = sub(".*_", "", rownames(aln)))
+  expect_equal(sum(net$pop_table), nrow(aln))
+  expect_equal(sum(outgroup_weights(net)), 1)
+  tmp <- tempfile()
+  out <- export_network(net, tmp, "csv")
+  expect_true(all(file.exists(out)))
+  export_network(net, paste0(tmp, ".gml"))
+  expect_true(file.exists(paste0(tmp, ".gml")))
+})
+
+test_that("plots build", {
+  skip_if_not_installed("ggforce")
+  f <- system.file("extdata", "toy.fasta", package = "tcsR")
+  aln <- read_alignment(f)
+  net <- tcs(f, pop = sub(".*_", "", rownames(aln)))
+  expect_s3_class(plot(net), "ggplot")
+  skip_if_not_installed("visNetwork")
+  expect_s3_class(plot(net, interactive = TRUE), "visNetwork")
+})
