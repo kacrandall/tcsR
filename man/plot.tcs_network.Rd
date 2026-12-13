@@ -11,6 +11,9 @@
   layout = NULL,
   palette = NULL,
   seed = 1,
+  scale_bar = FALSE,
+  scale_steps = NULL,
+  step_labels = FALSE,
   ...
 )
 }
@@ -29,6 +32,18 @@ one-step edges at near-equal length.}
 \item{palette}{Optional vector of colours for the groups.}
 
 \item{seed}{Random seed for the layout.}
+
+\item{scale_bar}{Draw a scale bar of mutational steps. Every edge in the
+network is one mutational step and the default stress layout keeps
+edges close to equal length, so distances in the plot are close to
+numbers of steps.}
+
+\item{scale_steps}{Length of the scale bar in steps. By default 1, 2, 5,
+10, ... chosen from the size of the network.}
+
+\item{step_labels}{Label each connection between haplotypes (or branch
+points) that is longer than one step with its number of mutational
+steps.}
 
 \item{...}{Unused.}
 }

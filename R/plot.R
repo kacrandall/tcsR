@@ -15,11 +15,22 @@
 #'   one-step edges at near-equal length.
 #' @param palette Optional vector of colours for the groups.
 #' @param seed Random seed for the layout.
+#' @param scale_bar Draw a scale bar of mutational steps. Every edge in the
+#'   network is one mutational step and the default stress layout keeps
+#'   edges close to equal length, so distances in the plot are close to
+#'   numbers of steps.
+#' @param scale_steps Length of the scale bar in steps. By default 1, 2, 5,
+#'   10, ... chosen from the size of the network.
+#' @param step_labels Label each connection between haplotypes (or branch
+#'   points) that is longer than one step with its number of mutational
+#'   steps.
 #' @param ... Unused.
 #' @return A `ggplot` object or a `visNetwork` htmlwidget.
 #' @export
 plot.tcs_network <- function(x, interactive = FALSE, labels = TRUE,
-                             layout = NULL, palette = NULL, seed = 1, ...) {
+                             layout = NULL, palette = NULL, seed = 1,
+                             scale_bar = FALSE, scale_steps = NULL,
+                             step_labels = FALSE, ...) {
   if (interactive) return(.plot_interactive(x, palette = palette))
   g <- x$graph
   xy <- .layout(g, layout, seed)
@@ -90,8 +101,83 @@ plot.tcs_network <- function(x, interactive = FALSE, labels = TRUE,
                               label = .data$name),
       size = 3, colour = "grey20")
   }
+  if (step_labels) {
+    ch <- .step_chains(g)
+    if (nrow(ch)) {
+      ch$x <- xy[ch$mid, 1]
+      ch$y <- xy[ch$mid, 2]
+      p <- p + ggplot2::geom_label(
+        data = ch, ggplot2::aes(x = .data$x, y = .data$y, label = .data$steps),
+        size = 2.6, colour = "grey15", fill = "white", label.size = 0,
+        label.padding = ggplot2::unit(0.1, "lines"))
+    }
+  }
+  if (scale_bar && igraph::ecount(g) > 0) {
+    unit <- stats::median(sqrt((e$xend - e$x)^2 + (e$yend - e$y)^2))
+    if (is.null(scale_steps)) {
+      span <- max(diff(range(xy[, 1])), diff(range(xy[, 2]))) / unit
+      nice <- c(1, 2, 5, 10, 20, 50, 100)
+      scale_steps <- max(nice[nice <= max(1, span / 5)])
+    }
+    len <- scale_steps * unit
+    x0 <- min(xy[, 1])
+    y0 <- min(xy[, 2]) - 0.8
+    sb <- data.frame(x = x0, xend = x0 + len, y = y0)
+    p <- p +
+      ggplot2::geom_segment(
+        data = sb, ggplot2::aes(x = .data$x, xend = .data$xend, y = .data$y,
+                                yend = .data$y),
+        linewidth = 0.8, colour = "grey15") +
+      ggplot2::geom_segment(
+        data = data.frame(x = c(x0, x0 + len), y = y0),
+        ggplot2::aes(x = .data$x, xend = .data$x, y = .data$y - 0.08,
+                     yend = .data$y + 0.08),
+        linewidth = 0.8, colour = "grey15") +
+      ggplot2::annotate(
+        "text", x = x0 + len / 2, y = y0 - 0.25, size = 3, colour = "grey15",
+        label = paste(scale_steps,
+                      if (scale_steps == 1) "mutational step" else "mutational steps"))
+  }
   p + ggplot2::coord_equal() + ggplot2::theme_void() +
     ggplot2::theme(legend.position = "right")
+}
+
+# Paths between "key" vertices (sampled haplotypes and branch points) that
+# run through unbranched intermediates; returns their length in steps and a
+# middle vertex for placing a label. Only paths longer than one step.
+.step_chains <- function(g) {
+  deg <- igraph::degree(g)
+  type <- igraph::V(g)$type
+  key <- type == "sampled" | deg != 2
+  adj <- igraph::as_adj_list(g, mode = "all")
+  out <- list()
+  seen <- new.env()
+  for (s in which(key)) {
+    for (nb in as.integer(adj[[s]])) {
+      path <- c(s, nb)
+      prev <- s
+      cur <- nb
+      while (!key[cur]) {
+        nxt <- setdiff(as.integer(adj[[cur]]), prev)
+        if (!length(nxt)) break
+        prev <- cur
+        cur <- nxt[1]
+        path <- c(path, cur)
+      }
+      id <- paste(sort(c(path[1], path[length(path)], path[2])), collapse = "-")
+      if (length(path) > 2 && is.null(seen[[id]])) {
+        assign(id, TRUE, envir = seen)
+        out[[length(out) + 1L]] <- data.frame(
+          from = s, to = cur, steps = length(path) - 1L,
+          mid = path[ceiling(length(path) / 2)])
+      }
+    }
+  }
+  if (!length(out)) {
+    return(data.frame(from = integer(0), to = integer(0), steps = integer(0),
+                      mid = integer(0)))
+  }
+  do.call(rbind, out)
 }
 
 .layout <- function(g, layout, seed) {

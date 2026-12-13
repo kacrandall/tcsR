@@ -42,6 +42,7 @@ plot(tcs(nx, pop = loc))
 net
 summary(net)                      # frequencies, degree, outgroup weights
 plot(net)                         # ggplot2, pie charts by population
+plot(net, scale_bar = TRUE, step_labels = TRUE)   # scale of mutational steps
 plot(net, interactive = TRUE)     # zoomable visNetwork widget
 
 tcs(f, limit = 1, connect_all = TRUE)   # relaxed: one network, long joins dashed

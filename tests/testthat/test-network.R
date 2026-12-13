@@ -69,3 +69,14 @@ test_that("plots build", {
   expect_s3_class(plot(net), "ggplot")
   expect_s3_class(plot(net, interactive = TRUE), "visNetwork")
 })
+
+test_that("scale bar and step labels", {
+  b <- base_seq()
+  x <- c(t1 = mutate_at(b, 1:2), t2 = mutate_at(b, 3:4), t3 = mutate_at(b, 5:6))
+  net <- tcs(x)
+  ch <- tcsR:::.step_chains(net$graph)
+  expect_equal(nrow(ch), 3)            # hub to each tip, 2 steps each
+  expect_equal(ch$steps, c(2L, 2L, 2L))
+  expect_s3_class(plot(net, scale_bar = TRUE, step_labels = TRUE), "ggplot")
+  expect_s3_class(plot(net, scale_bar = TRUE, scale_steps = 3), "ggplot")
+})
