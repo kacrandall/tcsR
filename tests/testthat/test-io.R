@@ -82,3 +82,31 @@ test_that("a NEXUS file is read even when format = 'fasta' is forced", {
   f <- system.file("extdata", "toy.nex", package = "tcsR")
   expect_equal(nrow(read_alignment(f, format = "fasta")), 8)
 })
+
+test_that("unaligned FASTA gives a clear error, or is aligned with MAFFT", {
+  f <- tempfile(fileext = ".fasta")
+  writeLines(c(">a", "ACGTACGTACGTACGTACGT", ">b", "ACGTACGTTACGTACGTACGT",
+               ">c", "ACGTACGTACGTACGAACGT"), f)
+  expect_error(read_alignment(f), "align = TRUE")
+  skip_if(!nzchar(Sys.which("mafft")), "MAFFT not installed")
+  aln <- read_alignment(f, align = TRUE)
+  expect_equal(nrow(aln), 3)
+  expect_equal(sum(aln == "-"), 2)   # one inserted T -> one gap in a and c
+})
+
+test_that("HIV-1 env example (PNAS 2002) gives the expected networks", {
+  f <- system.file("extdata", "HIV_LA_env.fasta", package = "tcsR")
+  aln <- read_alignment(f)
+  expect_equal(dim(aln), c(132L, 939L))
+  grp <- sub(".*_", "", rownames(aln))
+  net <- tcs(f, pop = grp)
+  expect_equal(nrow(net$haplotypes), 124)
+  expect_equal(net$limit, 13L)
+  expect_equal(length(unique(net$haplotypes$network)), 30)
+  # patient and victim sequences fall in separate networks at the 95% limit
+  pops <- apply(net$pop_table > 0, 1, function(r) paste(names(r)[r], collapse = "+"))
+  expect_false(any(grepl("Patient\\+Victim", pops)))
+  net2 <- tcs(f, pop = grp, connect_all = TRUE)
+  expect_equal(igraph::components(net2$graph)$no, 1)
+  expect_s3_class(plot(net2, labels = FALSE), "ggplot")
+})

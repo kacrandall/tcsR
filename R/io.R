@@ -15,6 +15,9 @@
 #'
 #' @param file Path to the alignment file.
 #' @param format `"auto"`, `"fasta"` or `"nexus"`.
+#' @param align If `TRUE` and the sequences are not aligned (different
+#'   lengths), align them with MAFFT, which must be installed. If `FALSE`
+#'   (default), unaligned sequences are an error.
 #' @return A character matrix of upper-case bases; row names are the sequence
 #'   labels.
 #' @export
@@ -24,11 +27,13 @@
 #' dim(aln)
 #' nx <- system.file("extdata", "toy.nex", package = "tcsR")
 #' identical(read_alignment(nx), aln)
-read_alignment <- function(file, format = c("auto", "fasta", "nexus")) {
+read_alignment <- function(file, format = c("auto", "fasta", "nexus"),
+                           align = FALSE) {
   format <- match.arg(format)
   if (!file.exists(file)) stop("file not found: ", file)
   if (format == "auto") format <- .detect_format(file)
-  switch(format, fasta = .read_fasta(file), nexus = .read_nexus(file))
+  switch(format, fasta = .read_fasta(file, align = align),
+         nexus = .read_nexus(file))
 }
 
 .detect_format <- function(file) {
@@ -42,7 +47,7 @@ read_alignment <- function(file, format = c("auto", "fasta", "nexus")) {
        ": use an aligned FASTA (.fasta) or NEXUS (.nex) file")
 }
 
-.read_fasta <- function(file) {
+.read_fasta <- function(file, align = FALSE) {
   lines <- readLines(file, warn = FALSE)
   if (length(lines) && grepl("^\\s*#NEXUS", lines[1], ignore.case = TRUE)) {
     return(.read_nexus(file))
@@ -56,7 +61,17 @@ read_alignment <- function(file, format = c("auto", "fasta", "nexus")) {
   grp <- cumsum(hdr)
   seqs <- vapply(split(lines[!hdr], grp[!hdr]), paste, character(1),
                  collapse = "")
-  as_alignment(stats::setNames(seqs, ids))
+  seqs <- stats::setNames(seqs, ids)
+  if (length(unique(nchar(seqs))) > 1L) {
+    if (!align) {
+      stop("sequences in ", basename(file), " are not aligned (lengths ",
+           paste(range(nchar(seqs)), collapse = "-"), "). Align them first, ",
+           "or use align = TRUE to align with MAFFT.", call. = FALSE)
+    }
+    message("Aligning ", length(seqs), " sequences with MAFFT")
+    seqs <- .mafft(seqs)
+  }
+  as_alignment(seqs)
 }
 
 .read_nexus <- function(file) {

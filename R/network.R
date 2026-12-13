@@ -27,6 +27,8 @@
 #' @param pop Optional grouping of the sequences (for example population or
 #'   location): a vector in the same order as the sequences, or a named vector
 #'   keyed by sequence label.
+#' @param align If `x` is a FASTA file of unaligned sequences, align them
+#'   with MAFFT first (see [read_alignment()]).
 #' @param weights Optional non-negative weight per sequence (same order as the
 #'   sequences, or named by label), such as haplotype frequencies or read
 #'   counts from NGS haplotype calling. Haplotype frequencies and population
@@ -43,11 +45,11 @@
 tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
                 gaps = c("missing", "fifth"),
                 ambiguity = c("missing", "compatible"), pop = NULL,
-                weights = NULL) {
+                weights = NULL, align = FALSE) {
   gaps <- match.arg(gaps)
   ambiguity <- match.arg(ambiguity)
   if (is.character(x) && length(x) == 1L && is.null(dim(x)) && file.exists(x)) {
-    aln <- read_alignment(x)
+    aln <- read_alignment(x, align = align)
   } else {
     aln <- as_alignment(x)
   }

@@ -39,6 +39,13 @@ tcs("my_alignment.nex")           # aligned FASTA (.fasta) or NEXUS (.nex)
 nx  <- system.file("extdata", "A_alacalufi_16S.nex", package = "tcsR")
 loc <- sub("^[^_]*_", "", rownames(read_alignment(nx)))   # locality from names
 plot(tcs(nx, pop = loc))
+
+# HIV-1 env clones (PNAS 2002, doi:10.1073/pnas.222522599): 30 networks at 95%
+hiv <- system.file("extdata", "HIV_LA_env.fasta", package = "tcsR")
+grp <- sub(".*_", "", rownames(read_alignment(hiv)))   # Patient / Victim / LA
+plot(tcs(hiv, pop = grp, connect_all = TRUE), labels = FALSE, scale_bar = TRUE)
+
+tcs("unaligned.fasta", align = TRUE)   # align with MAFFT first
 net
 summary(net)                      # frequencies, degree, outgroup weights
 plot(net)                         # ggplot2, pie charts by population

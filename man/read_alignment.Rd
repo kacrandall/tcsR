@@ -4,12 +4,16 @@
 \alias{read_alignment}
 \title{Read an aligned sequence file (FASTA or NEXUS)}
 \usage{
-read_alignment(file, format = c("auto", "fasta", "nexus"))
+read_alignment(file, format = c("auto", "fasta", "nexus"), align = FALSE)
 }
 \arguments{
 \item{file}{Path to the alignment file.}
 
 \item{format}{\code{"auto"}, \code{"fasta"} or \code{"nexus"}.}
+
+\item{align}{If \code{TRUE} and the sequences are not aligned (different
+lengths), align them with MAFFT, which must be installed. If \code{FALSE}
+(default), unaligned sequences are an error.}
 }
 \value{
 A character matrix of upper-case bases; row names are the sequence

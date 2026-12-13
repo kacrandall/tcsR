@@ -14,6 +14,7 @@
   scale_bar = FALSE,
   scale_steps = NULL,
   step_labels = FALSE,
+  collapse = 10,
   ...
 )
 }
@@ -44,6 +45,12 @@ numbers of steps.}
 \item{step_labels}{Label each connection between haplotypes (or branch
 points) that is longer than one step with its number of mutational
 steps.}
+
+\item{collapse}{Connections (runs of unsampled intermediates) longer than
+this many steps are drawn shortened, as a single edge \code{collapse} steps
+long, and always labelled with their true number of steps. This keeps
+very long branches (common with \code{connect_all = TRUE}) from dwarfing the
+rest of the network. Use \code{Inf} to draw every branch at full length.}
 
 \item{...}{Unused.}
 }

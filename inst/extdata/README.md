@@ -7,3 +7,8 @@
   Sequence names end in the collecting locality. Source:
   Molecular Ecology (2009) 18:904-918, doi:10.1111/j.1365-294X.2008.04070.x.
 * `calls/`: haplotype caller output examples (see `calls/README.md`).
+* `HIV_LA_env.fasta`: 132 HIV-1 envelope (env) clone sequences from a
+  transmission case study (patient, victim and local control samples),
+  GenBank AY156743-AY156907, aligned with MAFFT (`--auto`). Labels are
+  `<clone>_<group>`; `HIV_LA_env_accessions.csv` maps them to accessions.
+  Source: PNAS (2002), doi:10.1073/pnas.222522599.

@@ -12,7 +12,8 @@ tcs(
   gaps = c("missing", "fifth"),
   ambiguity = c("missing", "compatible"),
   pop = NULL,
-  weights = NULL
+  weights = NULL,
+  align = FALSE
 )
 }
 \arguments{
@@ -45,6 +46,9 @@ keyed by sequence label.}
 sequences, or named by label), such as haplotype frequencies or read
 counts from NGS haplotype calling. Haplotype frequencies and population
 tables then sum weights instead of counting sequences.}
+
+\item{align}{If \code{x} is a FASTA file of unaligned sequences, align them
+with MAFFT first (see \code{\link[=read_alignment]{read_alignment()}}).}
 }
 \value{
 An object of class \code{tcs_network}.

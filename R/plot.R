@@ -24,15 +24,21 @@
 #' @param step_labels Label each connection between haplotypes (or branch
 #'   points) that is longer than one step with its number of mutational
 #'   steps.
+#' @param collapse Connections (runs of unsampled intermediates) longer than
+#'   this many steps are drawn shortened, as a single edge `collapse` steps
+#'   long, and always labelled with their true number of steps. This keeps
+#'   very long branches (common with `connect_all = TRUE`) from dwarfing the
+#'   rest of the network. Use `Inf` to draw every branch at full length.
 #' @param ... Unused.
 #' @return A `ggplot` object or a `visNetwork` htmlwidget.
 #' @export
 plot.tcs_network <- function(x, interactive = FALSE, labels = TRUE,
                              layout = NULL, palette = NULL, seed = 1,
                              scale_bar = FALSE, scale_steps = NULL,
-                             step_labels = FALSE, ...) {
+                             step_labels = FALSE, collapse = 10, ...) {
   if (interactive) return(.plot_interactive(x, palette = palette))
-  g <- x$graph
+  dg <- .display_graph(x$graph, collapse)
+  g <- dg$graph
   xy <- .layout(g, layout, seed)
   v <- igraph::as_data_frame(g, what = "vertices")
   v$x <- xy[, 1]
@@ -44,7 +50,8 @@ plot.tcs_network <- function(x, interactive = FALSE, labels = TRUE,
   el <- igraph::as_edgelist(g, names = FALSE)
   e <- data.frame(x = xy[el[, 1], 1], y = xy[el[, 1], 2],
                   xend = xy[el[, 2], 1], yend = xy[el[, 2], 2],
-                  beyond = igraph::E(g)$beyond_limit)
+                  beyond = igraph::E(g)$beyond_limit,
+                  steps = igraph::E(g)$steps)
 
   p <- ggplot2::ggplot() +
     ggplot2::geom_segment(
@@ -101,42 +108,54 @@ plot.tcs_network <- function(x, interactive = FALSE, labels = TRUE,
                               label = .data$name),
       size = 3, colour = "grey20")
   }
+  # Shortened long branches: always labelled with their true length.
+  lab <- e[e$steps > 1, , drop = FALSE]
   if (step_labels) {
     ch <- .step_chains(g)
     if (nrow(ch)) {
-      ch$x <- xy[ch$mid, 1]
-      ch$y <- xy[ch$mid, 2]
-      p <- p + ggplot2::geom_label(
-        data = ch, ggplot2::aes(x = .data$x, y = .data$y, label = .data$steps),
-        size = 2.6, colour = "grey15", fill = "white", label.size = 0,
-        label.padding = ggplot2::unit(0.1, "lines"))
+      lab <- rbind(lab, data.frame(
+        x = xy[ch$mid, 1], y = xy[ch$mid, 2], xend = xy[ch$mid, 1],
+        yend = xy[ch$mid, 2], beyond = FALSE, steps = ch$steps))
     }
   }
+  if (nrow(lab)) {
+    lab$lx <- (lab$x + lab$xend) / 2
+    lab$ly <- (lab$y + lab$yend) / 2
+    p <- p + ggplot2::geom_label(
+      data = lab, ggplot2::aes(x = .data$lx, y = .data$ly,
+                               label = .data$steps),
+      size = 2.6, colour = "grey15", fill = "white", label.size = 0,
+      label.padding = ggplot2::unit(0.1, "lines"))
+  }
   if (scale_bar && igraph::ecount(g) > 0) {
-    unit <- stats::median(sqrt((e$xend - e$x)^2 + (e$yend - e$y)^2))
+    unit <- stats::median(sqrt((e$xend - e$x)^2 + (e$yend - e$y)^2)[e$steps == 1])
+    if (!is.finite(unit)) unit <- 1
+    span <- max(diff(range(xy[, 1])), diff(range(xy[, 2])), unit)
     if (is.null(scale_steps)) {
-      span <- max(diff(range(xy[, 1])), diff(range(xy[, 2]))) / unit
       nice <- c(1, 2, 5, 10, 20, 50, 100)
-      scale_steps <- max(nice[nice <= max(1, span / 5)])
+      scale_steps <- max(nice[nice <= max(1, span / unit / 5)])
     }
     len <- scale_steps * unit
+    pad <- 0.04 * span
     x0 <- min(xy[, 1])
-    y0 <- min(xy[, 2]) - 0.8
-    sb <- data.frame(x = x0, xend = x0 + len, y = y0)
+    y0 <- min(xy[, 2]) - 0.6 - pad
+    tick <- 0.012 * span + 0.05
     p <- p +
-      ggplot2::geom_segment(
-        data = sb, ggplot2::aes(x = .data$x, xend = .data$xend, y = .data$y,
-                                yend = .data$y),
-        linewidth = 0.8, colour = "grey15") +
-      ggplot2::geom_segment(
-        data = data.frame(x = c(x0, x0 + len), y = y0),
-        ggplot2::aes(x = .data$x, xend = .data$x, y = .data$y - 0.08,
-                     yend = .data$y + 0.08),
-        linewidth = 0.8, colour = "grey15") +
+      ggplot2::annotate("segment", x = x0, xend = x0 + len, y = y0, yend = y0,
+                        linewidth = 0.8, colour = "grey15") +
+      ggplot2::annotate("segment", x = c(x0, x0 + len), xend = c(x0, x0 + len),
+                        y = y0 - tick, yend = y0 + tick, linewidth = 0.8,
+                        colour = "grey15") +
       ggplot2::annotate(
-        "text", x = x0 + len / 2, y = y0 - 0.25, size = 3, colour = "grey15",
+        "text", x = x0 + len / 2, y = y0 - tick - 0.02 * span - 0.15,
+        vjust = 1, size = 3, colour = "grey15",
         label = paste(scale_steps,
                       if (scale_steps == 1) "mutational step" else "mutational steps"))
+  }
+  if (dg$n_collapsed > 0) {
+    p <- p + ggplot2::labs(caption = sprintf(
+      "Branches longer than %s steps are drawn shortened; numbers give their true length.",
+      collapse))
   }
   p + ggplot2::coord_equal() + ggplot2::theme_void() +
     ggplot2::theme(legend.position = "right")
@@ -145,10 +164,16 @@ plot.tcs_network <- function(x, interactive = FALSE, labels = TRUE,
 # Paths between "key" vertices (sampled haplotypes and branch points) that
 # run through unbranched intermediates; returns their length in steps and a
 # middle vertex for placing a label. Only paths longer than one step.
-.step_chains <- function(g) {
+.step_chains <- function(g, paths = FALSE) {
   deg <- igraph::degree(g)
   type <- igraph::V(g)$type
   key <- type == "sampled" | deg != 2
+  if (!is.null(igraph::E(g)$steps)) {
+    # endpoints of already shortened edges are key vertices too
+    el <- igraph::as_edgelist(g, names = FALSE)[igraph::E(g)$steps > 1, ,
+                                                drop = FALSE]
+    key[as.vector(el)] <- TRUE
+  }
   adj <- igraph::as_adj_list(g, mode = "all")
   out <- list()
   seen <- new.env()
@@ -164,12 +189,15 @@ plot.tcs_network <- function(x, interactive = FALSE, labels = TRUE,
         cur <- nxt[1]
         path <- c(path, cur)
       }
-      id <- paste(sort(c(path[1], path[length(path)], path[2])), collapse = "-")
+      np <- length(path)
+      id <- paste(c(sort(c(path[1], path[np])), sort(c(path[2], path[np - 1L]))),
+                  collapse = "-")
       if (length(path) > 2 && is.null(seen[[id]])) {
         assign(id, TRUE, envir = seen)
-        out[[length(out) + 1L]] <- data.frame(
-          from = s, to = cur, steps = length(path) - 1L,
-          mid = path[ceiling(length(path) / 2)])
+        row <- data.frame(from = s, to = cur, steps = length(path) - 1L,
+                          mid = path[ceiling(length(path) / 2)])
+        if (paths) row$path <- I(list(path))
+        out[[length(out) + 1L]] <- row
       }
     }
   }
@@ -183,8 +211,75 @@ plot.tcs_network <- function(x, interactive = FALSE, labels = TRUE,
 .layout <- function(g, layout, seed) {
   set.seed(seed)
   if (is.function(layout)) return(layout(g))
-  if (igraph::vcount(g) == 1L) return(matrix(0, 1, 2))
-  graphlayouts::layout_with_stress(g)
+  n <- igraph::vcount(g)
+  if (n == 1L) return(matrix(0, 1, 2))
+  w <- igraph::E(g)$draw_len
+  comp <- igraph::components(g)
+  xy <- matrix(0, n, 2)
+  boxes <- list()
+  for (k in order(-comp$csize)) {
+    idx <- which(comp$membership == k)
+    if (length(idx) == 1L) {
+      sub_xy <- matrix(0, 1, 2)
+    } else {
+      sg <- igraph::induced_subgraph(g, idx)
+      sub_xy <- graphlayouts::layout_with_stress(
+        sg, weights = igraph::E(sg)$draw_len)
+    }
+    sub_xy <- sweep(sub_xy, 2, apply(sub_xy, 2, min))
+    boxes[[length(boxes) + 1L]] <- list(idx = idx, xy = sub_xy,
+                                        w = max(sub_xy[, 1]), h = max(sub_xy[, 2]))
+  }
+  # Shelf packing: largest networks first, rows about as wide as the
+  # largest network (or the square root of the total area).
+  gap <- 2
+  area <- sum(vapply(boxes, function(b) (b$w + gap) * (b$h + gap), 0))
+  row_w <- max(boxes[[1]]$w, sqrt(area) * 1.3)
+  cx <- 0; cy <- 0; row_h <- 0
+  for (b in boxes) {
+    if (cx > 0 && cx + b$w > row_w) {
+      cx <- 0; cy <- cy - row_h - gap; row_h <- 0
+    }
+    xy[b$idx, 1] <- b$xy[, 1] + cx
+    xy[b$idx, 2] <- cy - (b$h - b$xy[, 2])
+    cx <- cx + b$w + gap
+    row_h <- max(row_h, b$h)
+  }
+  xy
+}
+
+# Graph used for drawing: runs of unsampled intermediates longer than
+# `collapse` steps are replaced by one edge carrying the true step count.
+.display_graph <- function(g, collapse) {
+  igraph::E(g)$steps <- 1L
+  igraph::E(g)$draw_len <- 1
+  n_coll <- 0L
+  if (is.finite(collapse) && igraph::ecount(g) > 0) {
+    ch <- .step_chains(g, paths = TRUE)
+    long <- ch[ch$steps > collapse, , drop = FALSE]
+    if (nrow(long)) {
+      drop <- integer(0)
+      new_from <- integer(0); new_to <- integer(0)
+      steps <- integer(0); beyond <- logical(0)
+      for (i in seq_len(nrow(long))) {
+        path <- long$path[[i]]
+        inner <- path[-c(1, length(path))]
+        if (any(inner %in% drop)) next
+        pe <- as.integer(igraph::E(g, path = path))
+        beyond <- c(beyond, any(igraph::E(g)$beyond_limit[pe]))
+        drop <- c(drop, inner)
+        new_from <- c(new_from, path[1]); new_to <- c(new_to, path[length(path)])
+        steps <- c(steps, long$steps[i])
+      }
+      n_coll <- length(steps)
+      g <- igraph::add_edges(
+        g, as.vector(rbind(new_from, new_to)),
+        attr = list(steps = steps, draw_len = rep(collapse, n_coll),
+                    beyond_limit = beyond, level = rep(NA_integer_, n_coll)))
+      g <- igraph::delete_vertices(g, unique(drop))
+    }
+  }
+  list(graph = g, n_collapsed = n_coll)
 }
 
 .plot_interactive <- function(x, palette = NULL) {
