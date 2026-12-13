@@ -13,8 +13,10 @@ Crandall 2000). It is being built in four steps:
 2. **NGS front end**: read mapping, read-based diversity, haplotype calling
    with CliqueSNV, PredictHaplo or ShoRAH (chosen automatically from
    diversity), and haplotype frequencies that feed straight into `tcs()`.
-3. Association testing: tree scanning (Templeton et al. 2005), nested clade
-   analysis, and omeClust (via reticulate), with permutation tests.
+3. **Statistics and hypothesis tests**: diversity and neutrality statistics,
+   Hardy-Weinberg, AMOVA/F_ST/Snn, mismatch distributions; nested clade
+   analysis, omeClust communities, and tree scanning, all with permutation
+   tests and sample metadata.
 4. Shiny app, vignettes and release to CRAN or Bioconductor.
 
 ## Install
@@ -55,6 +57,49 @@ plot(net, interactive = TRUE)     # zoomable visNetwork widget
 tcs(f, limit = 1, connect_all = TRUE)   # relaxed: one network, long joins dashed
 export_network(net, "net.gml")          # Cytoscape / yEd
 ```
+
+## Workflow
+
+```r
+library(tcsR)
+
+# 1. Haplotypes, one way or the other -----------------------------------
+# Option 1: aligned sequences (FASTA or NEXUS); identical sequences = haplotypes
+x <- input_alignment("seqs.nex", metadata = "metadata.csv")
+# Option 2: NGS reads per sample; haplotypes and frequencies are called
+x <- input_ngs(data.frame(sample = c("s1", "s2"),
+                          fastq1 = c("s1_R1.fq.gz", "s2_R1.fq.gz"),
+                          fastq2 = c("s1_R2.fq.gz", "s2_R2.fq.gz")),
+               reference = "ref.fasta", metadata = "metadata.csv",
+               caller = "auto")
+
+# 2. Network ---------------------------------------------------------------
+net <- tcs(x)                                   # or tcs(x, connect_all = TRUE)
+plot(net, color_by = "location")                # pies by any metadata column
+plot(net, color_by = "viral_load")              # numeric column -> gradient
+plot(net, color_by = "location", interactive = TRUE)
+
+# 3. Summary statistics -----------------------------------------------------
+diversity_stats(net, by = "location")  # n, h, Hd, Shannon, S, theta_W, pi,
+                                       # Tajima's D, Fu's Fs, R2, raggedness,
+                                       # private haplotypes (Fay & Wu's H with outgroup =)
+hwe_test(net, individual = "individual")      # diploid, phased data
+amova_test(net, by = "location")
+pairwise_fst(net, by = "location")            # Hudson F_ST and Phi_ST
+snn_test(net, by = "location")
+plot(mismatch_distribution(net))
+
+# 4. Hypothesis tests --------------------------------------------------------
+nca_test(net, "location")                 # Option 1: nested clade analysis
+omeclust_test(net, by = "location")       # Option 2: omeClust communities
+tree_scan(net, "phenotype", rounds = 2)   # Option 3: TreeScan
+```
+
+The metadata file has one row per sample: the first column is the sample
+id (the sequence label for aligned data, the sample name for NGS data), the
+other columns are anything you want to colour by or test (location, date,
+host, phenotype, `individual` for diploids). omeClust is a Python tool:
+`pip install omeClust`.
 
 ## From NGS reads to a network
 

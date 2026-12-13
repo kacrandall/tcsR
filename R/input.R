@@ -204,6 +204,10 @@ group_table <- function(net, by) {
   s <- net$samples
   grp <- .sequence_meta(s, net$metadata, by)
   grp[is.na(grp)] <- "(missing)"
+  lv <- unique(as.character(grp))
+  num <- suppressWarnings(as.numeric(sub("^[^0-9]*", "", lv)))
+  lv <- if (!anyNA(num) && all(grepl("^[^0-9]*[0-9]+$", lv))) lv[order(num)] else sort(lv)
+  grp <- factor(grp, levels = lv)
   stats::xtabs(w ~ haplotype + group,
                data = data.frame(w = s$weight,
                                  haplotype = factor(s$haplotype,

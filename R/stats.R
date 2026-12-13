@@ -30,6 +30,8 @@
 #'   for each group.
 #' @param n For frequency-weighted data, the sample size to use for
 #'   `theta_W` and `tajima_D`.
+#' @param outgroup Label of an outgroup sequence, used to polarise mutations
+#'   for Fay and Wu's H (the outgroup is removed from all other statistics).
 #' @return A data frame with one row overall (and one per group with `by`).
 #' @references
 #' Nei M (1987) Molecular Evolutionary Genetics. Columbia University Press.

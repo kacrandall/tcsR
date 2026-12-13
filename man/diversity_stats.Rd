@@ -14,6 +14,9 @@ for each group.}
 
 \item{n}{For frequency-weighted data, the sample size to use for
 \code{theta_W} and \code{tajima_D}.}
+
+\item{outgroup}{Label of an outgroup sequence, used to polarise mutations
+for Fay and Wu's H (the outgroup is removed from all other statistics).}
 }
 \value{
 A data frame with one row overall (and one per group with \code{by}).
