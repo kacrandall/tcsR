@@ -21,11 +21,6 @@
 plot.tcs_network <- function(x, interactive = FALSE, labels = TRUE,
                              layout = NULL, palette = NULL, seed = 1, ...) {
   if (interactive) return(.plot_interactive(x, palette = palette))
-  for (p in c("ggplot2", "ggforce")) {
-    if (!requireNamespace(p, quietly = TRUE)) {
-      stop("install the '", p, "' package for static plots")
-    }
-  }
   g <- x$graph
   xy <- .layout(g, layout, seed)
   v <- igraph::as_data_frame(g, what = "vertices")
@@ -103,17 +98,10 @@ plot.tcs_network <- function(x, interactive = FALSE, labels = TRUE,
   set.seed(seed)
   if (is.function(layout)) return(layout(g))
   if (igraph::vcount(g) == 1L) return(matrix(0, 1, 2))
-  if (requireNamespace("graphlayouts", quietly = TRUE)) {
-    graphlayouts::layout_with_stress(g)
-  } else {
-    igraph::layout_with_kk(g)
-  }
+  graphlayouts::layout_with_stress(g)
 }
 
 .plot_interactive <- function(x, palette = NULL) {
-  if (!requireNamespace("visNetwork", quietly = TRUE)) {
-    stop("install the 'visNetwork' package for interactive plots")
-  }
   g <- x$graph
   v <- igraph::as_data_frame(g, what = "vertices")
   sampled <- v$type == "sampled"

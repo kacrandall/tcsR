@@ -63,11 +63,9 @@ test_that("population table and export work", {
 })
 
 test_that("plots build", {
-  skip_if_not_installed("ggforce")
   f <- system.file("extdata", "toy.fasta", package = "tcsR")
   aln <- read_alignment(f)
   net <- tcs(f, pop = sub(".*_", "", rownames(aln)))
   expect_s3_class(plot(net), "ggplot")
-  skip_if_not_installed("visNetwork")
   expect_s3_class(plot(net, interactive = TRUE), "visNetwork")
 })

@@ -1,7 +1,7 @@
 Package: tcsR
 Type: Package
 Title: Statistical Parsimony Haplotype Networks (TCS) with Modern Extensions
-Version: 0.0.0.9002
+Version: 0.0.0.9003
 Authors@R: c(
     person("Keith A.", "Crandall", role = c("aut", "cre"),
            email = "maintainer@example.org"))
@@ -18,20 +18,19 @@ Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.3.1
 Depends: R (>= 4.1.0)
 Imports:
+    ggforce,
+    ggplot2,
+    graphlayouts,
     igraph,
     Rcpp,
     grDevices,
     stats,
-    utils
+    utils,
+    visNetwork
 LinkingTo: Rcpp
 Suggests:
     ape,
-    ggforce,
-    ggplot2,
-    ggraph,
-    graphlayouts,
     haplotypes,
     pegas,
-    testthat (>= 3.0.0),
-    visNetwork
+    testthat (>= 3.0.0)
 Config/testthat/edition: 3
