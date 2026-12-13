@@ -65,3 +65,15 @@ test_that("old Mac (CR-only) line endings and MacClade-style comments are read",
   expect_equal(unname(aln[2, 10]), "-")
   expect_equal(nrow(tcs(f)$haplotypes), 2)  # seqB differs from seqA only by a gap
 })
+
+test_that("the A. alacalufi 16S MacClade file reads and gives the expected network", {
+  f <- system.file("extdata", "A_alacalufi_16S.nex", package = "tcsR")
+  aln <- read_alignment(f)
+  expect_equal(dim(aln), c(42L, 496L))
+  net <- tcs(f, pop = sub("^[^_]*_", "", rownames(aln)))
+  expect_equal(nrow(net$haplotypes), 12)
+  expect_equal(net$limit, 9L)
+  expect_equal(length(unique(net$haplotypes$network)), 1)
+  expect_equal(sort(colnames(net$pop_table)),
+               c("Amarillo", "Coinco", "Ralun", "Riesco", "Rosselot", "Yaldad"))
+})

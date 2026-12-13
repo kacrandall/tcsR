@@ -34,6 +34,11 @@ pop <- sub(".*_", "", rownames(aln))
 
 net <- tcs(f, pop = pop)          # 95% parsimony limit
 tcs("my_alignment.nex")           # aligned FASTA (.fasta) or NEXUS (.nex)
+
+# Real data: Aegla alacalufi 16S (Mol Ecol 2009, doi:10.1111/j.1365-294X.2008.04070.x)
+nx  <- system.file("extdata", "A_alacalufi_16S.nex", package = "tcsR")
+loc <- sub("^[^_]*_", "", rownames(read_alignment(nx)))   # locality from names
+plot(tcs(nx, pop = loc))
 net
 summary(net)                      # frequencies, degree, outgroup weights
 plot(net)                         # ggplot2, pie charts by population
