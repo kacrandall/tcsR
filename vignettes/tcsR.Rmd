@@ -1,0 +1,115 @@
+---
+title: "Getting started with tcsR"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started with tcsR}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
+                      fig.height = 5, dpi = 72)
+```
+
+tcsR estimates haplotype networks by statistical parsimony (Templeton,
+Crandall and Sing 1992), the method of the TCS program (Clement, Posada
+and Crandall 2000). It adds NGS haplotype calling, summary statistics,
+genotype-phenotype association tests, temporal networks and a test for
+recombination. Everything here is also available in the Shiny app,
+`run_app()`.
+
+The workflow has four steps:
+
+1. **Haplotypes.** Either aligned sequences (FASTA or NEXUS), where
+   identical sequences are one haplotype, or NGS reads, from which a
+   haplotype caller estimates the haplotypes and their frequencies
+   (`vignette("ngs", package = "tcsR")`).
+2. **Network.** `tcs()` joins haplotypes within the 95% parsimony limit.
+3. **Summary statistics** of diversity, neutrality and population
+   structure.
+4. **Hypothesis tests** of genotype-phenotype association, using a
+   metadata file with one row per sample
+   (`vignette("analysis", package = "tcsR")`).
+
+```{r}
+library(tcsR)
+```
+
+## Input: an alignment and a metadata file
+
+The example is 16S rRNA from the frog *Alsodes alacalufi* (Mol Ecol 2009
+18:904-918). The labels end with the locality, which we use as metadata;
+normally the metadata come from a CSV or TSV file read with
+`read_metadata()`, whose first column is the sample id.
+
+```{r}
+f <- system.file("extdata", "A_alacalufi_16S.nex", package = "tcsR")
+aln <- read_alignment(f)
+dim(aln)
+md <- data.frame(sample = rownames(aln),
+                 locality = sub("^[^_]*_", "", rownames(aln)))
+inp <- input_alignment(f, metadata = md)
+inp
+```
+
+## The network
+
+```{r}
+net <- tcs(inp)
+net
+```
+
+The connection limit is the largest number of steps for which the
+probability of parsimony is at least 95%. Change it with `prob` or fix it
+with `limit`.
+
+```{r, fig.height = 4.5}
+plot(net, color_by = "locality", scale_bar = TRUE)
+```
+
+Pie charts show the share of each haplotype from each locality. A numeric
+metadata column is drawn on a colour scale instead. Unsampled
+intermediate haplotypes are small black dots, and the scale bar shows one
+mutational step.
+
+### Relaxing the limit
+
+When the data split into several networks, `connect_all = TRUE` joins them
+into one with longer branches, drawn dashed, beyond the limit. Very long
+runs of intermediates are drawn as a single labelled edge (`collapse`).
+
+```{r, fig.height = 5}
+hiv <- read_alignment(system.file("extdata", "HIV_LA_env.fasta", package = "tcsR"))
+hiv_md <- data.frame(sample = rownames(hiv), group = sub(".*_", "", rownames(hiv)))
+hiv_net <- tcs(hiv, metadata = hiv_md, connect_all = TRUE)
+plot(hiv_net, color_by = "group", labels = FALSE, collapse = 8)
+```
+
+### Interactive plots and export
+
+```{r, eval = FALSE}
+plot(net, interactive = TRUE, color_by = "locality")   # visNetwork
+export_network(net, "network.graphml", "graphml")       # Cytoscape, Gephi
+g <- as_igraph(net)                                     # igraph object
+```
+
+## Summary statistics
+
+```{r}
+st <- diversity_stats(net, by = "locality")
+st[, c("locality", "n", "h", "Hd", "S", "theta_W", "pi", "tajima_D", "fu_Fs")]
+amova_test(net, by = "locality", B = 199)$phi_st
+```
+
+See `vignette("analysis", package = "tcsR")` for population structure,
+temporal networks, association tests and the recombination test.
+
+## References
+
+Templeton AR, Crandall KA, Sing CF (1992) A cladistic analysis of phenotypic
+associations with haplotypes inferred from restriction endonuclease mapping
+and DNA sequence data. III. Cladogram estimation. *Genetics* 132:619-633.
+
+Clement M, Posada D, Crandall KA (2000) TCS: a computer program to estimate
+gene genealogies. *Molecular Ecology* 9:1657-1659.

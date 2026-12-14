@@ -4,29 +4,40 @@ Statistical parsimony haplotype networks (TCS) in R, with modern extensions.
 
 `tcsR` estimates gene genealogies by statistical parsimony following
 Templeton, Crandall & Sing (1992) and the TCS program (Clement, Posada &
-Crandall 2000). It is being built in four steps:
+Crandall 2000), and adds:
 
-1. **Core TCS engine** (this release): statistical parsimony with the 95%
-   connection limit, an optional relaxed mode that joins all data into one
-   network, inference of unsampled intermediate haplotypes, gaps and
-   ambiguity handling, outgroup weights, and static or interactive plots.
-2. **NGS front end**: read mapping, read-based diversity, haplotype calling
-   with CliqueSNV, PredictHaplo or ShoRAH (chosen automatically from
-   diversity), and haplotype frequencies that feed straight into `tcs()`.
-3. **Statistics and hypothesis tests**: diversity and neutrality statistics,
-   Hardy-Weinberg, AMOVA/F_ST/Snn, mismatch distributions; and four
-   genotype-phenotype association tests driven by sample metadata: the
-   nested analysis of variance on the cladogram (Templeton et al. 1987,
-   Templeton & Sing 1993), omeClust communities, tree scanning and
-   deepBreaks.
-4. Shiny app, vignettes and release to CRAN or Bioconductor.
+* **Input** from aligned FASTA or NEXUS files, or from NGS reads through
+  read mapping and haplotype calling with CliqueSNV, PredictHaplo or
+  ShoRAH (chosen from the diversity of the reads), with haplotype
+  frequencies.
+* **Networks** with the 95% parsimony limit or a relaxed mode that joins
+  all data into one network, unsampled intermediates, pie charts or colour
+  scales from any metadata column, a scale bar, interactive plots and
+  export to GraphML/GML.
+* **Summary statistics**: haplotype and nucleotide diversity, Watterson's
+  theta, Tajima's D, Fu's Fs, R2, Fay & Wu's H, private haplotypes,
+  Hardy-Weinberg tests, AMOVA, F_ST/Phi_ST, Snn and mismatch distributions.
+* **Genotype-phenotype association**: the nested analysis of variance on
+  the cladogram (Templeton et al. 1987, 1988; Templeton & Sing 1993), tree
+  scanning, omeClust communities and deepBreaks.
+* **Time-stamped data**: layered temporal networks (TempNet, Prost &
+  Anderson 2011).
+* **Recombination**: the cladogram-based test of Crandall & Templeton
+  (1999).
+* **A Shiny app**, `run_app()`, for all of the above.
+
+Start with `vignette("tcsR")`, then `vignette("ngs")` and
+`vignette("analysis")`.
 
 ## Install
 
 ```r
 # install.packages("remotes")
-remotes::install_github("kacrandall/tcsR")
+remotes::install_github("kacrandall/tcsR", build_vignettes = TRUE)
 ```
+
+To use the app, also install `shiny`, `bslib` and `DT`, then run
+`tcsR::run_app()`.
 
 ## Quick start
 

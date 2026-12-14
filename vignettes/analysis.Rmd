@@ -1,0 +1,179 @@
+---
+title: "Statistics, association tests, time and recombination"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Statistics, association tests, time and recombination}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
+                      fig.height = 4.5, dpi = 72)
+```
+
+```{r}
+library(tcsR)
+f <- system.file("extdata", "A_alacalufi_16S.nex", package = "tcsR")
+aln <- read_alignment(f)
+locality <- sub("^[^_]*_", "", rownames(aln))
+set.seed(3)
+md <- data.frame(sample = rownames(aln), locality = locality,
+                 # a simulated phenotype, higher in the Yaldad haplotypes
+                 size = round(rnorm(nrow(aln), 50, 3) + 6 * (locality == "Yaldad"), 1),
+                 year = sample(c(1995, 2005, 2015), nrow(aln), replace = TRUE))
+net <- tcs(input_alignment(f, metadata = md))
+```
+
+## Summary statistics
+
+`diversity_stats()` gives, overall and per group: sample size, number of
+haplotypes and haplotype diversity (with its standard deviation), Shannon
+entropy, segregating sites, Watterson's theta, nucleotide diversity
+(pi), Tajima's D, Fu's Fs, Ramos-Onsins and Rozas' R2, Harpending's
+raggedness, Fay and Wu's H (with an outgroup) and private haplotypes.
+
+```{r}
+st <- diversity_stats(net, by = "locality")
+st[, c("locality", "n", "h", "Hd", "private_h", "theta_W", "pi", "tajima_D", "tajima_p")]
+```
+
+Population structure: AMOVA (Phi_ST), pairwise F_ST and Phi_ST, and
+Hudson's nearest-neighbour statistic, all with permutation tests.
+
+```{r}
+amova_test(net, by = "locality", B = 199)$table
+snn_test(net, by = "locality", B = 199)
+```
+
+```{r, fig.height = 5}
+plot(mismatch_distribution(net))
+```
+
+For diploid, phased data, `hwe_test(net, individual = "individual")` tests
+Hardy-Weinberg equilibrium of the haplotypes (exact test for two
+haplotypes, Monte Carlo otherwise).
+
+## Genotype-phenotype association
+
+### 1. Nested analysis on the cladogram
+
+The nested clade design (Templeton, Boerwinkle and Sing 1987) is built from
+the network: haplotypes nest in 1-step clades, those in 2-step clades, up
+to the whole cladogram.
+
+```{r}
+d <- nest_clades(net)
+d
+```
+
+`nested_anova()` uses it as the design of a nested analysis of variance
+(Templeton and Sing 1993, Table 1). Each level and each nesting clade is
+tested against the error mean square, with F tests (haploid data) and
+with the conditional, hierarchical permutation procedure of Templeton et
+al. (1988). Significant clades are localised by contrasts between adjacent
+subclades.
+
+```{r}
+nested_anova(net, "size", design = d, B = 499)
+```
+
+Diploid data (`ploidy = "diploid"`, two sequences per sample) use the
+nested average excesses of Templeton et al. (1988), tested by permuting
+genotypes over individuals. A categorical phenotype gets the nested exact
+contingency analysis:
+
+```{r}
+nested_anova(net, "locality", design = d, B = 199)
+```
+
+### 2. Tree scanning
+
+Each branch of the network splits the haplotypes in two; tree scanning
+(Templeton et al. 2005) tests every such split, with step-down
+permutation p-values that allow for testing many branches.
+
+```{r}
+ts <- tree_scan(net, "size", B = 499)
+ts
+```
+
+### 3. omeClust communities
+
+`omeclust_test()` runs omeClust (Rahnavard et al. 2021) on the genetic
+distances and tests whether the communities it finds are associated with
+metadata. omeClust is a Python program (`pip install omeClust`).
+
+```{r, eval = FALSE}
+oc <- omeclust_test(net, by = "locality")
+plot(oc$net, color_by = "omeclust")
+```
+
+### 4. deepBreaks
+
+`deepbreaks_test()` runs deepBreaks, which ranks alignment sites by their
+importance in machine-learning models of the phenotype
+(`pip install deepBreaks "pandas<2.3" "scikit-learn<1.6"`). The package
+includes a report for the HIV-1 data classifying patient, victim and
+control sequences:
+
+```{r, eval = FALSE}
+db <- deepbreaks_test(net, "size")
+```
+
+```{r}
+read_deepbreaks(system.file("extdata", "deepbreaks", package = "tcsR"))
+```
+
+## Time-stamped data
+
+A time column in the metadata (a year, a date, an age, or ordered groups)
+gives one layer per time point, in the style of TempNet (Prost and
+Anderson 2011). Filled ellipses are haplotypes sampled at that time,
+empty ones are haplotypes sampled at other times, and vertical lines join
+a haplotype present at consecutive times.
+
+```{r, fig.height = 6}
+time_layers(net, "year")$summary
+plot_temporal(net, "year")
+```
+
+Use `breaks` to bin many dates, and `diversity_stats(net, by = "year")`
+for statistics through time.
+
+## Recombination
+
+`recombination_test()` implements the test of Crandall and Templeton
+(1999). If statistical parsimony splits the haplotypes into several
+networks, a network that is a recombinant of two others should share the
+sites on one side of a breakpoint with one parent and those on the other
+side with the other. The clustering of these sites is tested with the
+hypergeometric distribution.
+
+```{r}
+hiv <- read_alignment(system.file("extdata", "HIV_LA_env.fasta", package = "tcsR"))
+hiv_net <- tcs(hiv)
+recombination_test(hiv_net)
+```
+
+`private` counts mutations on the recombinant after the event: with none,
+the recombinant could also be a PCR artefact.
+
+## References
+
+Crandall KA, Templeton AR (1999) Statistical methods for detecting
+recombination. In: *The Evolution of HIV*, pp 153-176.
+
+Prost S, Anderson CNK (2011) TempNet. *Methods Ecol Evol* 2:663-667.
+
+Rahnavard A et al. (2021) Omics community detection using multi-resolution
+clustering. *Bioinformatics* 37:3588-3594.
+
+Templeton AR, Boerwinkle E, Sing CF (1987) *Genetics* 117:343-351.
+
+Templeton AR, Sing CF, Kessling AM, Humphries SE (1988) *Genetics*
+120:1145-1154.
+
+Templeton AR, Sing CF (1993) *Genetics* 134:659-669.
+
+Templeton AR et al. (2005) Tree scanning. *Genetics* 169:441-453.

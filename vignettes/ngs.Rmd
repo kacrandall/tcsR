@@ -1,0 +1,87 @@
+---
+title: "From NGS reads to haplotype networks"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{From NGS reads to haplotype networks}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
+                      fig.height = 4.5, dpi = 72)
+library(tcsR)
+```
+
+With NGS data the haplotypes are not observed directly: a haplotype caller
+reconstructs them, with their frequencies, from the reads of each sample.
+Which caller works best depends on the genetic diversity of the sample
+(Eliseev, Gibson et al. 2020), so tcsR measures diversity from the reads
+first and can pick the caller for you.
+
+## External programs
+
+Mapping and calling use external programs. Install the ones you need, for
+example with conda:
+
+```
+conda install -c bioconda minimap2 samtools cliquesnv predicthaplo shorah
+```
+
+`available_callers()` reports what tcsR can find. A CliqueSNV jar can be
+given with `options(tcsR.cliquesnv_jar = "/path/clique-snv.jar")`.
+
+## One call per sample
+
+```{r, eval = FALSE}
+bam <- map_reads("s1_R1.fastq.gz", "s1_R2.fastq.gz", reference = "ref.fasta",
+                 sample = "s1", threads = 8)
+read_diversity(bam, "ref.fasta")                       # pi from the reads
+calls <- call_haplotypes(bam, "ref.fasta", caller = "auto")
+```
+
+`caller = "auto"` uses `recommend_caller()`:
+
+| read diversity (pi) | caller |
+|---|---|
+| below 0.005 | CliqueSNV |
+| 0.005 to 0.05 | PredictHaplo, then CliqueSNV |
+| above 0.05 | PredictHaplo, with a warning |
+| `goal = "count"` | ShoRAH |
+
+The cut-offs are provisional and can be changed with
+`recommend_caller(thresholds = ...)`.
+
+## Many samples at once
+
+`input_ngs()` maps, calls and combines a table of samples, and attaches
+the metadata. Each sample's haplotype frequencies become weights in the
+network.
+
+```{r, eval = FALSE}
+samples <- data.frame(sample = c("p1", "p2", "p3"),
+                      fastq1 = c("p1_R1.fq.gz", "p2_R1.fq.gz", "p3_R1.fq.gz"),
+                      fastq2 = c("p1_R2.fq.gz", "p2_R2.fq.gz", "p3_R2.fq.gz"))
+inp <- input_ngs(samples, reference = "ref.fasta",
+                 metadata = read_metadata("metadata.csv"))
+net <- tcs(inp)
+plot(net, color_by = "sample")
+```
+
+## Reading caller output made elsewhere
+
+Output from CliqueSNV, PredictHaplo and ShoRAH can be read directly. The
+package includes three small hand-made files, one in each caller's format,
+treated here as three samples.
+
+```{r}
+d <- system.file("extdata", "calls", package = "tcsR")
+cq <- read_calls(file.path(d, "cliquesnv.fasta"), "cliquesnv", sample = "A")
+ph <- read_calls(file.path(d, "ph_1_40.fas"), "predicthaplo", sample = "B")
+sh <- read_calls(file.path(d, "w-ref-1-40.reads-support.fas"), "shorah", sample = "C")
+cq
+inp <- input_calls(list(cq, ph, sh))
+net <- tcs(inp)
+net
+plot(net, color_by = "sample")
+```

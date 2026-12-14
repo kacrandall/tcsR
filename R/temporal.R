@@ -69,7 +69,7 @@ plot_temporal <- function(x, time, breaks = NULL, oldest = c("top", "bottom"),
   xy[, 1] <- xy[, 1] - min(xy[, 1]); xy[, 2] <- xy[, 2] - min(xy[, 2])
   h <- max(xy[, 2], 1)
   w <- max(xy[, 1], 1)
-  step <- h * tilt + gap * h * tilt + 1.5
+  step <- h * tilt * (1 + gap) + 0.6 + 0.08 * w
   pos <- if (oldest == "top") rev(seq_len(nl)) - 1 else seq_len(nl) - 1
   proj <- function(px, py, layer) {
     cbind(px + shear * py, py * tilt + pos[layer] * step)
