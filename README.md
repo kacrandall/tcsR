@@ -91,6 +91,12 @@ pairwise_fst(net, by = "location")            # Hudson F_ST and Phi_ST
 snn_test(net, by = "location")
 plot(mismatch_distribution(net))
 
+# Time-stamped data and recombination -----------------------------------
+time_layers(net, "year")                  # haplotypes through time
+plot_temporal(net, "year")                # TempNet-style layered network
+diversity_stats(net, by = "year")         # statistics per time point
+recombination_test(net)                   # Crandall & Templeton (1999)
+
 # 4. Genotype-phenotype association -----------------------------------------
 nest_clades(net)                          # the nesting design
 nested_anova(net, "phenotype")            # Option 1: nested ANOVA on the cladogram
@@ -236,6 +242,12 @@ with intermediates and is 5-140 times faster than `haplotypes::parsimnet`.
   associations with haplotypes inferred from restriction endonuclease
   mapping. IV. Nested analyses with cladogram uncertainty and
   recombination. *Genetics* 134:659-669.
+* Prost S, Anderson CNK (2011) TempNet: a method to display statistical
+  parsimony networks for heterochronous DNA sequence data. *Methods Ecol
+  Evol* 2:663-667.
+* Crandall KA, Templeton AR (1999) Statistical methods for detecting
+  recombination. In: Crandall KA (ed) *The Evolution of HIV*, pp 153-176.
+  Johns Hopkins University Press.
 * Templeton AR et al. (2005) Tree scanning. *Genetics* 169:441-453.
 * Rahnavard A et al. (2021) Omics community detection using
   multi-resolution clustering. *Bioinformatics* 37:3588-3594.
