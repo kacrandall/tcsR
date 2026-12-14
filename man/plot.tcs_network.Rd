@@ -16,6 +16,11 @@
   step_labels = FALSE,
   collapse = 10,
   color_by = NULL,
+  mutations = FALSE,
+  offset = 0,
+  highlight_sites = NULL,
+  edge_colour = c("none", "type", "effect"),
+  frame = NULL,
   ...
 )
 }
@@ -60,6 +65,26 @@ example \code{"location"} or \code{"phenotype"}), or \code{"sample"}. A categori
 column gives pie charts of the share of each category in each
 haplotype; a numeric column colours each haplotype by its (weighted) mean
 value. Defaults to the \code{pop} grouping given to \code{\link[=tcs]{tcs()}}, if any.}
+
+\item{mutations}{Show the character change(s) on each link: in the
+static plot as labels (for example \code{A123G}, alignment column 123 from A
+to G); in the interactive plot as link labels. Hovering over a link in
+the interactive plot always shows its changes. See \code{\link[=edge_mutations]{edge_mutations()}}.}
+
+\item{offset}{Added to alignment column numbers in mutation labels (for
+reference-genome coordinates).}
+
+\item{highlight_sites}{Alignment columns to highlight: every link where
+one of these sites changes is drawn in red and labelled, so parallel
+changes (homoplasies, see \code{\link[=homoplasy_sites]{homoplasy_sites()}}) stand out.}
+
+\item{edge_colour}{\code{"type"} colours links by the kind of change
+(transition, transversion, indel); \code{"effect"} by synonymous or
+nonsynonymous change (needs \code{frame}); \code{"none"} (default) draws them
+grey.}
+
+\item{frame}{Reading frame for \code{edge_colour = "effect"}: the alignment
+column where the first complete codon starts (1, 2 or 3).}
 
 \item{...}{Unused.}
 }

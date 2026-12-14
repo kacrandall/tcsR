@@ -1,3 +1,17 @@
+# tcsR 0.1.1
+
+* Character changes on the network: `edge_mutations()` lists the alignment
+  column and states that change on every link (with amino-acid changes and
+  synonymous/nonsynonymous effects given a reading `frame`);
+  `homoplasy_sites()` lists sites that change more than once.
+* `plot()`: `mutations = TRUE` labels links with their changes,
+  `highlight_sites` draws every link where chosen sites change in red,
+  `edge_colour = "type"` or `"effect"` colours links by transition /
+  transversion or synonymous / nonsynonymous change. In the interactive plot,
+  hovering over a link shows its change.
+* The app's Network tab has these options plus tables of changes and
+  homoplasies.
+
 # tcsR 0.1.0
 
 First release.

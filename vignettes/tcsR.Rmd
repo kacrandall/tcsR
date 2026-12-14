@@ -86,6 +86,22 @@ hiv_net <- tcs(hiv, metadata = hiv_md, connect_all = TRUE)
 plot(hiv_net, color_by = "group", labels = FALSE, collapse = 8)
 ```
 
+### Character changes on the links
+
+Every link is one mutational step. `edge_mutations()` lists the alignment
+column and the states at each end; hovering over a link in the
+interactive plot shows the same. In static plots, `mutations = TRUE`
+labels the links, `edge_colour = "type"` colours them by transition or
+transversion (or `"effect"`, with a reading `frame`, by synonymous or
+nonsynonymous change), and `highlight_sites` marks every link where
+chosen sites change, which makes homoplasies easy to see.
+
+```{r, fig.height = 4.5}
+head(edge_mutations(net))
+homoplasy_sites(net)
+plot(net, mutations = TRUE, edge_colour = "type", highlight_sites = 282)
+```
+
 ### Interactive plots and export
 
 ```{r, eval = FALSE}

@@ -21,6 +21,7 @@ meta_cols <- function(net) {
 
 ui <- bslib::page_navbar(
   title = "tcsR",
+  fillable = FALSE,
   theme = bslib::bs_theme(version = 5, bootswatch = "flatly"),
   bslib::nav_panel(
     "1. Data",
@@ -73,13 +74,30 @@ ui <- bslib::page_navbar(
         checkboxInput("labels", "Haplotype labels", TRUE),
         checkboxInput("scale_bar", "Scale bar (mutational steps)", TRUE),
         numericInput("collapse", "Draw runs longer than this many steps as one labelled edge", 10, 2),
+        tags$hr(),
+        tags$b("Character changes"),
+        tags$small(tags$p("Hover over a link in the interactive view to see its change.")),
+        checkboxInput("mutations", "Label links with their changes", FALSE),
+        selectInput("edge_colour", "Colour links by",
+                    c("nothing" = "none", "transition / transversion" = "type",
+                      "synonymous / nonsynonymous" = "effect")),
+        conditionalPanel("input.edge_colour == 'effect'",
+                         selectInput("frame", "Reading frame starts at column", 1:3)),
+        textInput("highlight", "Highlight sites (alignment columns, e.g. 156, 570)", ""),
+        numericInput("offset", "Add to column numbers (reference coordinates)", 0),
         downloadButton("dl_png", "PNG"), downloadButton("dl_pdf", "PDF"),
         downloadButton("dl_graphml", "GraphML")
       ),
       bslib::card(full_screen = TRUE, bslib::card_header("Network"),
                   conditionalPanel("!input.interactive", plotOutput("net_plot", height = "650px")),
                   conditionalPanel("input.interactive", visNetwork::visNetworkOutput("net_vis", height = "650px"))),
-      bslib::card(bslib::card_header("Summary"), verbatimTextOutput("net_summary"))
+      bslib::card(bslib::card_header("Summary"), verbatimTextOutput("net_summary")),
+      bslib::card(min_height = "320px", full_screen = TRUE,
+                  bslib::card_header("Character changes on each link"),
+                  DT::DTOutput("mut_table")),
+      bslib::card(min_height = "260px", full_screen = TRUE,
+                  bslib::card_header("Homoplasies: sites that change on more than one link"),
+                  DT::DTOutput("homoplasy_table"))
     )
   ),
   bslib::nav_panel(
@@ -253,17 +271,39 @@ server <- function(input, output, session) {
     updateSelectInput(session, "ts_ind", choices = c("", "sample", cols))
   })
 
+  hl_sites <- reactive({
+    v <- suppressWarnings(as.integer(strsplit(input$highlight %||% "", "[,; ]+")[[1]]))
+    v <- v[!is.na(v)]
+    if (length(v)) v else NULL
+  })
   net_plot <- reactive({
     req(rv$net)
     cb <- if (identical(input$color_by, "(none)")) NULL else input$color_by
     plot(rv$net, labels = input$labels, scale_bar = input$scale_bar,
-         collapse = input$collapse, color_by = cb)
+         collapse = input$collapse, color_by = cb,
+         mutations = isTRUE(input$mutations), offset = input$offset %||% 0,
+         highlight_sites = hl_sites(), edge_colour = input$edge_colour %||% "none",
+         frame = as.integer(input$frame %||% 1))
+  })
+  output$mut_table <- DT::renderDT({
+    req(rv$net)
+    fr <- if (identical(input$edge_colour, "effect")) as.integer(input$frame) else NULL
+    m <- edge_mutations(rv$net, offset = input$offset %||% 0, frame = fr)
+    DT::datatable(m, rownames = FALSE, filter = "top",
+                  options = list(pageLength = 10, scrollX = TRUE))
+  })
+  output$homoplasy_table <- DT::renderDT({
+    req(rv$net)
+    DT::datatable(homoplasy_sites(rv$net, offset = input$offset %||% 0),
+                  rownames = FALSE, options = list(pageLength = 10, scrollX = TRUE))
   })
   output$net_plot <- renderPlot(net_plot(), res = 96)
   output$net_vis <- visNetwork::renderVisNetwork({
     req(rv$net)
     cb <- if (identical(input$color_by, "(none)")) NULL else input$color_by
-    plot(rv$net, interactive = TRUE, color_by = cb)
+    plot(rv$net, interactive = TRUE, color_by = cb,
+         mutations = isTRUE(input$mutations), offset = input$offset %||% 0,
+         highlight_sites = hl_sites())
   })
   output$net_summary <- renderPrint({
     req(rv$net)

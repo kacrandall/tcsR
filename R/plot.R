@@ -13,6 +13,21 @@
 #' @param layout Layout function taking an igraph graph and returning a
 #'   two-column matrix. The default is stress majorisation, which keeps
 #'   one-step edges at near-equal length.
+#' @param mutations Show the character change(s) on each link: in the
+#'   static plot as labels (for example `A123G`, alignment column 123 from A
+#'   to G); in the interactive plot as link labels. Hovering over a link in
+#'   the interactive plot always shows its changes. See [edge_mutations()].
+#' @param offset Added to alignment column numbers in mutation labels (for
+#'   reference-genome coordinates).
+#' @param highlight_sites Alignment columns to highlight: every link where
+#'   one of these sites changes is drawn in red and labelled, so parallel
+#'   changes (homoplasies, see [homoplasy_sites()]) stand out.
+#' @param edge_colour `"type"` colours links by the kind of change
+#'   (transition, transversion, indel); `"effect"` by synonymous or
+#'   nonsynonymous change (needs `frame`); `"none"` (default) draws them
+#'   grey.
+#' @param frame Reading frame for `edge_colour = "effect"`: the alignment
+#'   column where the first complete codon starts (1, 2 or 3).
 #' @param color_by Metadata column used to colour the haplotypes (for
 #'   example `"location"` or `"phenotype"`), or `"sample"`. A categorical
 #'   column gives pie charts of the share of each category in each
@@ -43,9 +58,20 @@ plot.tcs_network <- function(x, interactive = FALSE, labels = TRUE,
                              layout = NULL, palette = NULL, seed = 1,
                              scale_bar = FALSE, scale_steps = NULL,
                              step_labels = FALSE, collapse = 10,
-                             color_by = NULL, ...) {
+                             color_by = NULL, mutations = FALSE, offset = 0,
+                             highlight_sites = NULL,
+                             edge_colour = c("none", "type", "effect"),
+                             frame = NULL, ...) {
+  edge_colour <- match.arg(edge_colour)
+  if (edge_colour == "effect" && is.null(frame)) {
+    stop("edge_colour = \"effect\" needs the reading `frame` (1, 2 or 3)")
+  }
   grp <- .colour_groups(x, color_by)
-  if (interactive) return(.plot_interactive(x, palette = palette, grp = grp))
+  if (interactive) {
+    return(.plot_interactive(x, palette = palette, grp = grp,
+                             mutations = mutations, offset = offset,
+                             highlight_sites = highlight_sites))
+  }
   dg <- .display_graph(x$graph, collapse)
   g <- dg$graph
   xy <- .layout(g, layout, seed)
@@ -61,13 +87,60 @@ plot.tcs_network <- function(x, interactive = FALSE, labels = TRUE,
                   xend = xy[el[, 2], 1], yend = xy[el[, 2], 2],
                   beyond = igraph::E(g)$beyond_limit,
                   steps = igraph::E(g)$steps)
+  need_changes <- mutations || length(highlight_sites) || edge_colour != "none"
+  if (need_changes) {
+    eln <- igraph::as_edgelist(g, names = TRUE)
+    ch <- .pair_changes(x, eln[, 1], eln[, 2], offset)
+    e$mut <- vapply(ch, function(d) paste(paste0(d$from_state, d$site, d$to_state),
+                                          collapse = "\n"), "")
+    e$type <- vapply(ch, function(d) {
+      ty <- unique(.change_type(d$from_state, d$to_state))
+      if (length(ty) == 1) ty else if (length(ty)) "several" else "none"
+    }, "")
+    e$hit <- vapply(ch, function(d) any(d$site %in% highlight_sites), TRUE)
+    if (edge_colour == "effect") {
+      e$type <- vapply(seq_along(ch), function(i) {
+        d <- ch[[i]]
+        if (!nrow(d)) return("none")
+        ef <- .codon_effect(x, data.frame(from = eln[i, 1], to = eln[i, 2],
+                                          site = d$site), frame, offset)$effect
+        ef <- unique(ef[!is.na(ef)])
+        if (length(ef) == 1) ef else if (length(ef)) "several" else "none"
+      }, "")
+    }
+  }
 
-  p <- ggplot2::ggplot() +
-    ggplot2::geom_segment(
+  p <- ggplot2::ggplot()
+  if (edge_colour != "none") {
+    p <- p + ggplot2::geom_segment(
+      data = e,
+      ggplot2::aes(x = .data$x, y = .data$y, xend = .data$xend,
+                   yend = .data$yend, linetype = .data$beyond,
+                   colour = .data$type),
+      linewidth = 0.8) +
+      ggplot2::scale_colour_manual(
+        name = "change", values = c(transition = "#0072B2",
+                                     transversion = "#D55E00",
+                                     indel = "grey55", several = "#7A5195",
+                                     synonymous = "#009E73",
+                                     nonsynonymous = "#CC79A7",
+                                     none = "grey70")) +
+      ggplot2::guides(linetype = "none")
+  } else {
+    p <- p + ggplot2::geom_segment(
       data = e,
       ggplot2::aes(x = .data$x, y = .data$y, xend = .data$xend,
                    yend = .data$yend, linetype = .data$beyond),
-      colour = "grey45", linewidth = 0.5, show.legend = FALSE) +
+      colour = "grey45", linewidth = 0.5, show.legend = FALSE)
+  }
+  if (length(highlight_sites) && any(e$hit)) {
+    p <- p + ggplot2::geom_segment(
+      data = e[e$hit, ],
+      ggplot2::aes(x = .data$x, y = .data$y, xend = .data$xend,
+                   yend = .data$yend),
+      colour = "#E4003A", linewidth = 1.8, lineend = "round")
+  }
+  p <- p +
     ggplot2::scale_linetype_manual(values = c(`FALSE` = "solid",
                                               `TRUE` = "22"))
 
@@ -124,6 +197,19 @@ plot.tcs_network <- function(x, interactive = FALSE, labels = TRUE,
       data = vs, ggplot2::aes(x = .data$x, y = .data$y + .data$r + 0.12,
                               label = .data$name),
       size = 3, colour = "grey20")
+  }
+  if (need_changes && (mutations || length(highlight_sites))) {
+    ml <- if (mutations) e[e$steps == 1 & nzchar(e$mut), , drop = FALSE] else
+      e[e$hit & e$steps == 1, , drop = FALSE]
+    if (nrow(ml)) {
+      ml$lx <- (ml$x + ml$xend) / 2
+      ml$ly <- (ml$y + ml$yend) / 2
+      p <- p + ggplot2::geom_label(
+        data = ml, ggplot2::aes(x = .data$lx, y = .data$ly, label = .data$mut),
+        size = 2.1, colour = ifelse(ml$hit, "#E4003A", "grey25"),
+        fill = grDevices::adjustcolor("white", 0.8), label.size = 0,
+        label.padding = ggplot2::unit(0.05, "lines"), lineheight = 0.85)
+    }
   }
   # Shortened long branches: always labelled with their true length.
   lab <- e[e$steps > 1, , drop = FALSE]
@@ -331,7 +417,9 @@ plot.tcs_network <- function(x, interactive = FALSE, labels = TRUE,
   stats::setNames(cols, groups)
 }
 
-.plot_interactive <- function(x, palette = NULL, grp = list()) {
+.plot_interactive <- function(x, palette = NULL, grp = list(),
+                              mutations = FALSE, offset = 0,
+                              highlight_sites = NULL) {
   g <- x$graph
   v <- igraph::as_data_frame(g, what = "vertices")
   sampled <- v$type == "sampled"
@@ -373,8 +461,20 @@ plot.tcs_network <- function(x, interactive = FALSE, labels = TRUE,
                                     collapse = "<br>")))
   }
   ed <- igraph::as_data_frame(g, what = "edges")
+  mut <- .edge_labels(x, g, sep = "<br>", offset = offset)
   edges <- data.frame(from = ed$from, to = ed$to, dashes = ed$beyond_limit,
-                      color = "#888888")
+                      color = "#888888",
+                      title = ifelse(nzchar(mut),
+                                     paste0("<b>", ed$from, " \u2013 ", ed$to,
+                                            "</b><br>", mut), ""),
+                      width = 2, stringsAsFactors = FALSE)
+  if (mutations) edges$label <- gsub("<br>", "\n", mut, fixed = TRUE)
+  if (length(highlight_sites)) {
+    hit <- vapply(.pair_changes(x, ed$from, ed$to, offset),
+                  function(d) any(d$site %in% highlight_sites), TRUE)
+    edges$color[hit] <- "#E4003A"
+    edges$width[hit] <- 5
+  }
   visNetwork::visNetwork(nodes, edges) |>
     visNetwork::visNodes(scaling = list(min = 4, max = 30)) |>
     visNetwork::visPhysics(solver = "forceAtlas2Based",

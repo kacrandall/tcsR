@@ -80,3 +80,35 @@ test_that("scale bar and step labels", {
   expect_s3_class(plot(net, scale_bar = TRUE, step_labels = TRUE), "ggplot")
   expect_s3_class(plot(net, scale_bar = TRUE, scale_steps = 3), "ggplot")
 })
+
+test_that("edge mutations give one change per link and drive the plots", {
+  net <- tcs(read_alignment(system.file("extdata", "A_alacalufi_16S.nex", package = "tcsR")))
+  m <- edge_mutations(net)
+  expect_equal(nrow(m), igraph::ecount(net$graph))   # one step per link
+  i <- 1
+  s1 <- strsplit(net$sequences[[m$from[i]]], "")[[1]]
+  s2 <- strsplit(net$sequences[[m$to[i]]], "")[[1]]
+  expect_equal(c(s1[m$site[i]], s2[m$site[i]]), c(m$from_state[i], m$to_state[i]))
+  expect_true(all(m$type %in% c("transition", "transversion", "indel")))
+  expect_equal(edge_mutations(net, offset = 100)$site, m$site + 100)
+  hs <- homoplasy_sites(net)
+  expect_equal(hs$site, 282)
+  expect_equal(hs$n_changes, 2)
+  p <- plot(net, mutations = TRUE, edge_colour = "type", highlight_sites = 282)
+  expect_s3_class(p, "ggplot")
+  expect_silent(ggplot2::ggplot_build(p))
+  w <- plot(net, interactive = TRUE, highlight_sites = 282)
+  expect_true(all(grepl("^<b>", w$x$edges$title)))
+  expect_equal(sum(w$x$edges$color == "#E4003A"), 2)
+  expect_error(plot(net, edge_colour = "effect"), "frame")
+})
+
+test_that("codon effects use the standard genetic code", {
+  seqs <- c(a = "ATGAAACCC", b = "ATGAAGCCC", c = "ATGAGACCC")
+  net <- tcs(seqs)
+  m <- edge_mutations(net, frame = 1)
+  eff <- stats::setNames(m$effect, m$label)
+  expect_equal(unname(eff["A6G"]), "synonymous")      # AAA -> AAG, K -> K
+  expect_equal(unname(eff["A5G"]), "nonsynonymous")   # AAA -> AGA, K -> R
+  expect_equal(unname(m$aa_change[m$label == "A5G"]), "K2R")
+})
