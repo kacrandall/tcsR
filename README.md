@@ -100,12 +100,17 @@ tree_scan(net, "phenotype", rounds = 2)   # Option 3: TreeScan
 deepbreaks_test(net, "phenotype")         # Option 4: deepBreaks (machine learning)
 ```
 
-Option 1 is the original cladistic analysis of phenotypic associations: the
-nested clade design is used as a nested analysis of variance (haplotypes in
-1-step clades, 1-step clades in 2-step clades, up to the total cladogram),
-with F tests for haploid data and permutation tests for all data, including
-diploid genotypes and categorical phenotypes. It does not include the
-geographic distance analysis (Dc/Dn) of Templeton, Routman & Phillips (1995).
+Option 1 is the original cladistic analysis of phenotypic associations
+(Templeton, Boerwinkle & Sing 1987; Templeton & Sing 1993). The nested
+clade design is used as a nested analysis of variance (haplotypes in 1-step
+clades, 1-step clades in 2-step clades, up to the total cladogram), laid out
+like Table 1 of Templeton & Sing (1993): each level and each "within" clade
+is tested against the error mean square, with F tests for haploid data and
+permutation tests for all data. Diploid data use average excesses
+(each haplotype copy carries its individual's phenotype) with permutation of
+individuals; categorical phenotypes use the nested exact contingency
+analysis (chi-square with margin-preserving permutations). It does not
+include the geographic distance analysis (Dc/Dn) of Templeton, Routman & Phillips (1995).
 
 The metadata file has one row per sample: the first column is the sample
 id (the sequence label for aligned data, the sample name for NGS data), the

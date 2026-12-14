@@ -24,52 +24,62 @@ categorical).}
 \item{ploidy}{\code{"haploid"} (each sequence is an observation) or
 \code{"diploid"} (each sample has two sequences).}
 
-\item{B}{Number of permutations.}
+\item{B}{Number of permutations (Templeton and Sing used 1,000).}
 
 \item{seed}{Random seed.}
 }
 \value{
-An object of class \code{nested_anova}: \code{table}, one row per nesting
-level (effect, df, sums of squares, F or chi-square, F-test and
-permutation p-values); \code{clades}, the tests within each clade; and the
-\code{design}.
+An object of class \code{nested_anova} whose \code{table} has one row per
+nesting level followed by one row per nesting clade within it
+(\code{source}, \code{level}, \code{clade}, \code{df}, sums of squares and mean squares for
+quantitative phenotypes, the F or chi-square \code{statistic}, the F-test
+\code{p_F} for haploid quantitative data, and the permutation \code{p_perm}),
+plus the error row; and the \code{design}.
 }
 \description{
 The cladistic analysis of phenotypic associations of Templeton,
 Boerwinkle and Sing (1987) and Templeton and Sing (1993). The nested
-clade design from \code{\link[=nest_clades]{nest_clades()}} is used as the design of a nested
-analysis of variance: haplotypes are nested in 1-step clades, 1-step
-clades in 2-step clades, and so on up to the total cladogram. Each level
-tests whether clades differ in the phenotype more than expected given the
-clades they are nested in, so a significant level points to the
-mutations that separate its clades. The geographic distance analysis of
+clade design from \code{\link[=nest_clades]{nest_clades()}} is the design of a nested analysis:
+haplotypes (0-step clades) are nested in 1-step clades, 1-step clades in
+2-step clades, and so on up to the total cladogram. Each level tests
+whether clades differ in the phenotype more than expected given the
+clades they are nested in, and each nesting clade is also tested on its
+own ("within 2-1", "within 2-2", ...), which locates the mutational steps
+associated with the phenotype. The geographic distance analysis of
 Templeton, Routman and Phillips (1995) is not part of this test.
 }
 \details{
-\strong{Haploid data} (or homozygous strains): each sequence is one
-observation, with the phenotype of its sample. The sum of squares at
-level k is among k-step clades within (k+1)-step clades, and its mean
-square is tested against the mean square among observations within
-haplotypes, with the F distribution (Templeton et al. 1987) and by
+\strong{Quantitative phenotypes, haploid data} (or homozygous strains; each
+sequence is an observation): a nested analysis of variance, laid out as
+Table 1 of Templeton and Sing (1993). Every level and every within-clade
+row is tested with F = its mean square over the error mean square (among
+observations within haplotypes), with the F distribution, and also by
 permutation.
 
-\strong{Diploid data}: each sample (individual) carries two sequences. Its
-class at level k is its genotype of k-step clades (for example \code{1-2/1-4}),
-and genotype classes at one level nest in those at the next. The same
-sums of squares are tested by permutation only, because the genotype
-classes are not independent (Templeton and Sing 1993).
+\strong{Quantitative phenotypes, diploid data} (each sample carries two
+sequences): each haplotype copy carries the phenotype of its individual,
+so a clade's deviation from its nesting clade is its average excess, and
+the same sums of squares are computed on the copies. Copies in one
+individual are not independent, so significance is by permutation only
+(Templeton and Sing 1993): phenotypes are permuted among individuals,
+both copies moving together, within individuals of the same clade
+genotype one level up.
 
-\strong{Categorical phenotypes} (for example disease status): at each level
-the statistic is the contingency chi-square of clade by category, summed
-over the clades one level up (Templeton and Sing 1993), tested by
-permutation.
+\strong{Categorical phenotypes}: a nested contingency analysis. Within each
+nesting clade, the contingency chi-square of subclade by phenotype is
+tested exactly, by permutations that keep both margins (Roff and Bentzen
+1989), as in Templeton and Sing (1993). The level rows sum the
+chi-squares of their nesting clades.
 
-Permutations shuffle phenotypes among observations within the clades of
-the next level up, so each level is tested given the structure above it.
-The result also lists the test among subclades within each single clade,
-which locates the effect in the cladogram.
+In all permutation tests phenotypes are shuffled within the clades of the
+next level up, so each level is tested given the structure above it.
+
+Sequences whose haplotype is ambiguous are merged into one haplotype by
+\code{\link[=tcs]{tcs()}} only when compatible with exactly one; others form their own
+haplotype.
 }
 \references{
 Templeton AR, Boerwinkle E, Sing CF (1987) Genetics
 117:343-351. Templeton AR, Sing CF (1993) Genetics 134:659-669.
+Roff DA, Bentzen P (1989) Mol Biol Evol 6:539-545.
 }

@@ -141,36 +141,43 @@ print.nested_design <- function(x, ...) {
 #'
 #' The cladistic analysis of phenotypic associations of Templeton,
 #' Boerwinkle and Sing (1987) and Templeton and Sing (1993). The nested
-#' clade design from [nest_clades()] is used as the design of a nested
-#' analysis of variance: haplotypes are nested in 1-step clades, 1-step
-#' clades in 2-step clades, and so on up to the total cladogram. Each level
-#' tests whether clades differ in the phenotype more than expected given the
-#' clades they are nested in, so a significant level points to the
-#' mutations that separate its clades. The geographic distance analysis of
+#' clade design from [nest_clades()] is the design of a nested analysis:
+#' haplotypes (0-step clades) are nested in 1-step clades, 1-step clades in
+#' 2-step clades, and so on up to the total cladogram. Each level tests
+#' whether clades differ in the phenotype more than expected given the
+#' clades they are nested in, and each nesting clade is also tested on its
+#' own ("within 2-1", "within 2-2", ...), which locates the mutational steps
+#' associated with the phenotype. The geographic distance analysis of
 #' Templeton, Routman and Phillips (1995) is not part of this test.
 #'
-#' **Haploid data** (or homozygous strains): each sequence is one
-#' observation, with the phenotype of its sample. The sum of squares at
-#' level k is among k-step clades within (k+1)-step clades, and its mean
-#' square is tested against the mean square among observations within
-#' haplotypes, with the F distribution (Templeton et al. 1987) and by
+#' **Quantitative phenotypes, haploid data** (or homozygous strains; each
+#' sequence is an observation): a nested analysis of variance, laid out as
+#' Table 1 of Templeton and Sing (1993). Every level and every within-clade
+#' row is tested with F = its mean square over the error mean square (among
+#' observations within haplotypes), with the F distribution, and also by
 #' permutation.
 #'
-#' **Diploid data**: each sample (individual) carries two sequences. Its
-#' class at level k is its genotype of k-step clades (for example `1-2/1-4`),
-#' and genotype classes at one level nest in those at the next. The same
-#' sums of squares are tested by permutation only, because the genotype
-#' classes are not independent (Templeton and Sing 1993).
+#' **Quantitative phenotypes, diploid data** (each sample carries two
+#' sequences): each haplotype copy carries the phenotype of its individual,
+#' so a clade's deviation from its nesting clade is its average excess, and
+#' the same sums of squares are computed on the copies. Copies in one
+#' individual are not independent, so significance is by permutation only
+#' (Templeton and Sing 1993): phenotypes are permuted among individuals,
+#' both copies moving together, within individuals of the same clade
+#' genotype one level up.
 #'
-#' **Categorical phenotypes** (for example disease status): at each level
-#' the statistic is the contingency chi-square of clade by category, summed
-#' over the clades one level up (Templeton and Sing 1993), tested by
-#' permutation.
+#' **Categorical phenotypes**: a nested contingency analysis. Within each
+#' nesting clade, the contingency chi-square of subclade by phenotype is
+#' tested exactly, by permutations that keep both margins (Roff and Bentzen
+#' 1989), as in Templeton and Sing (1993). The level rows sum the
+#' chi-squares of their nesting clades.
 #'
-#' Permutations shuffle phenotypes among observations within the clades of
-#' the next level up, so each level is tested given the structure above it.
-#' The result also lists the test among subclades within each single clade,
-#' which locates the effect in the cladogram.
+#' In all permutation tests phenotypes are shuffled within the clades of the
+#' next level up, so each level is tested given the structure above it.
+#'
+#' Sequences whose haplotype is ambiguous are merged into one haplotype by
+#' [tcs()] only when compatible with exactly one; others form their own
+#' haplotype.
 #'
 #' @param net A `tcs_network` with metadata.
 #' @param phenotype Metadata column with the phenotype (numeric or
@@ -178,14 +185,17 @@ print.nested_design <- function(x, ...) {
 #' @param design Optional [nest_clades()] result (computed if missing).
 #' @param ploidy `"haploid"` (each sequence is an observation) or
 #'   `"diploid"` (each sample has two sequences).
-#' @param B Number of permutations.
+#' @param B Number of permutations (Templeton and Sing used 1,000).
 #' @param seed Random seed.
-#' @return An object of class `nested_anova`: `table`, one row per nesting
-#'   level (effect, df, sums of squares, F or chi-square, F-test and
-#'   permutation p-values); `clades`, the tests within each clade; and the
-#'   `design`.
+#' @return An object of class `nested_anova` whose `table` has one row per
+#'   nesting level followed by one row per nesting clade within it
+#'   (`source`, `level`, `clade`, `df`, sums of squares and mean squares for
+#'   quantitative phenotypes, the F or chi-square `statistic`, the F-test
+#'   `p_F` for haploid quantitative data, and the permutation `p_perm`),
+#'   plus the error row; and the `design`.
 #' @references Templeton AR, Boerwinkle E, Sing CF (1987) Genetics
 #'   117:343-351. Templeton AR, Sing CF (1993) Genetics 134:659-669.
+#'   Roff DA, Bentzen P (1989) Mol Biol Evol 6:539-545.
 #' @export
 nested_anova <- function(net, phenotype, design = NULL,
                          ploidy = c("haploid", "diploid"), B = 999, seed = 1) {
@@ -197,114 +207,138 @@ nested_anova <- function(net, phenotype, design = NULL,
     stop("the nested analysis needs sequence counts, not NGS frequencies")
   }
   s <- s[rep(seq_len(nrow(s)), round(s$weight)), , drop = FALSE]
-  lab <- .clade_labels(design, s$haplotype)   # sequences x levels
+  lab <- .clade_labels(design, s$haplotype)   # copies x levels
   if (ploidy == "diploid") {
-    by_ind <- split(seq_len(nrow(s)), s$sample)
-    bad <- names(by_ind)[lengths(by_ind) != 2]
+    ind <- match(s$sample, unique(s$sample))
+    cnt <- tabulate(ind)
+    bad <- unique(s$sample)[cnt != 2]
     if (length(bad)) {
       stop("diploid analysis needs two sequences per sample; not so for: ",
            paste(utils::head(bad, 5), collapse = ", "))
     }
-    lab <- do.call(rbind, lapply(by_ind, function(i)
-      apply(lab[i, , drop = FALSE], 2, function(v) paste(sort(v), collapse = "/"))))
-    y <- .sequence_meta(data.frame(sample = names(by_ind)), net$metadata,
-                        phenotype)
+    y_ind <- .sequence_meta(data.frame(sample = unique(s$sample)),
+                            net$metadata, phenotype)
   } else {
-    y <- .sequence_meta(s, net$metadata, phenotype)
+    ind <- seq_len(nrow(s))
+    y_ind <- .sequence_meta(s, net$metadata, phenotype)
   }
-  ok <- !is.na(y)
-  y <- y[ok]; lab <- lab[ok, , drop = FALSE]
-  if (length(unique(y)) < 2) stop("'", phenotype, "' does not vary")
-  numeric_y <- is.numeric(y)
-  if (!numeric_y) y <- as.integer(factor(y))
-  # make nesting strict: a class at level k carries the classes above it
+  ok_ind <- !is.na(y_ind)
+  keep <- ok_ind[ind]
+  lab <- lab[keep, , drop = FALSE]
+  ind <- match(ind[keep], which(ok_ind))
+  y_ind <- y_ind[ok_ind]
+  if (length(unique(y_ind)) < 2) stop("'", phenotype, "' does not vary")
+  numeric_y <- is.numeric(y_ind)
+  if (!numeric_y) y_ind <- as.integer(factor(y_ind))
+  # strict nesting: a class at level k carries the classes above it
   L <- ncol(lab)
+  short <- lab
   for (k in rev(seq_len(L - 1))) lab[, k] <- paste(lab[, k], lab[, k + 1], sep = "|")
   g <- lapply(seq_len(L), function(k) match(lab[, k], unique(lab[, k])))
-  g[[L + 1]] <- rep(1L, length(y))            # total cladogram
-  n <- length(y)
+  g[[L + 1]] <- rep(1L, nrow(lab))
   ng <- vapply(g, function(v) length(unique(v)), 0L)
+  n <- nrow(lab)
   df_e <- n - ng[1]
+  haploid_F <- numeric_y && ploidy == "haploid" && df_e > 0
+  mse <- function(y) (sum(y^2) - .ss_sum(y, g[[1]])) / df_e
+
   rows <- list()
-  clades <- list()
-  for (k in seq_len(L)) {
+  for (k in rev(seq_len(L))) {                # top level first, as Table 1
     df <- ng[k] - ng[k + 1]
     if (df < 1) next
     lev <- k - 1L
-    effect <- if (k == L || ng[k + 1] == 1)
-      sprintf("%s within total cladogram",
-              if (lev == 0) "haplotypes" else sprintf("%d-step clades", lev)) else
-      if (lev == 0) "haplotypes within 1-step clades" else
-        sprintf("%d-step clades within %d-step clades", lev, lev + 1L)
-    if (ploidy == "diploid") {
-      effect <- gsub("-step clades", "-step clade genotypes",
-                     sub("haplotypes", "genotypes", effect))
+    # permutation strata: individuals in the same class one level up
+    up <- if (k == L) rep(1L, n) else g[[k + 1]]
+    strata <- if (ploidy == "diploid") {
+      vapply(split(up, ind), function(v) paste(sort(v), collapse = "/"), "")
+    } else up
+    parents <- unique(up)
+    # within-clade units: parents with two or more subclades with data
+    sub_n <- vapply(parents, function(p) length(unique(g[[k]][up == p])), 0L)
+    parents <- parents[sub_n >= 2]
+    if (k < L && length(parents)) {
+      nm <- vapply(parents, function(p) short[which(up == p)[1], k + 1], "")
+      parents <- parents[order(.natural_key(nm))]
     }
-    stat <- function(yy) .nested_stat(yy, g[[k]], g[[k + 1]], g[[1]], df, df_e,
-                                      numeric_y)
-    obs <- stat(y)
-    perm <- vapply(seq_len(B), function(b) stat(.shuffle_within(y, g[[k + 1]])), 0)
-    ss <- if (numeric_y) .ss_between(y, g[[k]]) - .ss_between(y, g[[k + 1]]) else NA
+    stats_of <- function(y_i) {
+      y <- y_i[ind]
+      if (numeric_y) {
+        m <- mse(y)
+        per <- vapply(parents, function(p) {
+          i <- up == p
+          ss <- .ss_between(y[i], g[[k]][i])
+          (ss / (length(unique(g[[k]][i])) - 1)) / m
+        }, 0)
+        lvl <- ((.ss_sum(y, g[[k]]) - .ss_sum(y, up)) / df) / m
+      } else {
+        per <- vapply(parents, function(p) {
+          i <- up == p
+          .assoc_stat(y[i], g[[k]][i], FALSE)
+        }, 0)
+        lvl <- sum(per)
+      }
+      per[!is.finite(per)] <- 0
+      if (!is.finite(lvl)) lvl <- 0
+      c(lvl, per)
+    }
+    obs <- stats_of(y_ind)
+    perm <- vapply(seq_len(B), function(b) stats_of(.shuffle_within(y_ind, strata)),
+                   numeric(length(obs)))
+    perm <- matrix(perm, nrow = length(obs))
+    p_perm <- (rowSums(perm >= obs - 1e-10) + 1) / (B + 1)
+    y <- y_ind[ind]
+    ss <- if (numeric_y) c(.ss_sum(y, g[[k]]) - .ss_sum(y, up),
+                           vapply(parents, function(p) {
+                             i <- up == p; .ss_between(y[i], g[[k]][i])
+                           }, 0)) else NA_real_
+    dfs <- c(df, vapply(parents, function(p) length(unique(g[[k]][up == p])) - 1, 0))
+    pname <- if (k == L) "total" else
+      vapply(parents, function(p) short[which(up == p)[1], k + 1], "")
+    src <- if (lev == 0) {
+      if (ploidy == "diploid") "0-step clades (haplotype copies)" else "0-step clades"
+    } else sprintf("%d-step clades", lev)
+    if (length(parents) == 1 && dfs[2] == df) {
+      # a single nesting clade holding everything repeats the level row
+      parents <- parents[0]; obs <- obs[1]; p_perm <- p_perm[1]
+      ss <- ss[1]; dfs <- dfs[1]
+    }
     rows[[length(rows) + 1L]] <- data.frame(
-      level = lev, effect = effect, df = df, SS = ss,
-      MS = ss / df, statistic = obs,
-      p_F = if (numeric_y && ploidy == "haploid" && df_e > 0)
-        stats::pf(obs, df, df_e, lower.tail = FALSE) else NA_real_,
-      p_perm = (sum(perm >= obs - 1e-10) + 1) / (B + 1),
-      stringsAsFactors = FALSE)
-    # within each nesting class, test among its subclasses
-    for (p in unique(g[[k + 1]])) {
-      i <- g[[k + 1]] == p
-      sub <- unique(g[[k]][i])
-      if (length(sub) < 2 || length(unique(y[i])) < 2) next
-      o <- .assoc_stat(y[i], g[[k]][i], numeric_y)
-      pp <- vapply(seq_len(B), function(b) .assoc_stat(sample(y[i]), g[[k]][i],
-                                                       numeric_y), 0)
-      top <- sub("\\|.*", "", lab[which(i)[1], min(k + 1, L)])
-      clades[[length(clades) + 1L]] <- data.frame(
-        level = lev + 1L,
-        clade = if (k == L) "total" else top,
-        subclades = paste(unique(sub("\\|.*", "", lab[i, k])), collapse = ","),
-        n_subclades = length(sub), n = sum(i), statistic = o,
-        p_value = (sum(pp >= o - 1e-10) + 1) / (B + 1),
-        stringsAsFactors = FALSE)
-    }
+      source = c(src, if (length(parents)) paste("  within", pname)),
+      level = lev, clade = c(NA, if (length(parents)) pname),
+      df = dfs, SS = ss, MS = ss / dfs, statistic = obs,
+      p_F = if (haploid_F) stats::pf(obs, dfs, df_e, lower.tail = FALSE) else NA_real_,
+      p_perm = p_perm, stringsAsFactors = FALSE)
   }
   tab <- if (length(rows)) do.call(rbind, rows) else data.frame()
   if (numeric_y && nrow(tab)) {
+    y <- y_ind[ind]
     sse <- sum(y^2) - .ss_sum(y, g[[1]])
-    tab <- rbind(tab, data.frame(
-      level = NA, effect = if (ploidy == "diploid") "within genotypes" else
-        "within haplotypes", df = df_e, SS = sse, MS = sse / df_e,
-      statistic = NA, p_F = NA, p_perm = NA))
+    tab <- rbind(tab, data.frame(source = "Error", level = NA, clade = NA,
+                                 df = df_e, SS = sse, MS = sse / df_e,
+                                 statistic = NA, p_F = NA, p_perm = NA))
   }
   if (!numeric_y) tab$SS <- tab$MS <- NULL
   if (nrow(tab) && all(is.na(tab$p_F))) tab$p_F <- NULL
-  structure(list(table = tab,
-                 clades = if (length(clades)) do.call(rbind, clades) else data.frame(),
-                 design = design, phenotype = phenotype, ploidy = ploidy,
-                 test = if (numeric_y) "nested ANOVA F" else
-                   "nested contingency chi-square",
-                 n = n, B = B),
+  rownames(tab) <- NULL
+  structure(list(table = tab, design = design, phenotype = phenotype,
+                 ploidy = ploidy,
+                 test = if (numeric_y) "nested analysis of variance" else
+                   "nested exact contingency analysis",
+                 n = length(y_ind), B = B),
             class = "nested_anova")
 }
 
 #' @export
-print.nested_anova <- function(x, digits = 3, ...) {
-  cat(sprintf("Nested analysis of %s on the cladogram (%s, %s, n = %d, %d permutations)\n\n",
-              x$phenotype, x$test, x$ploidy, x$n, x$B))
+print.nested_anova <- function(x, digits = 4, ...) {
+  cat(sprintf("%s of %s on the cladogram\n(%s, n = %d, %d permutations)\n\n",
+              paste0(toupper(substr(x$test, 1, 1)), substring(x$test, 2)), x$phenotype, x$ploidy, x$n, x$B))
   t <- x$table
+  t$level <- t$clade <- NULL
   num <- vapply(t, is.numeric, TRUE)
-  t[num] <- lapply(t[num], signif, digits)
-  print(t, row.names = FALSE, na.print = "")
-  if (nrow(x$clades)) {
-    cat("\nWithin-clade tests (p < 0.05):\n")
-    cl <- x$clades[x$clades$p_value < 0.05, , drop = FALSE]
-    if (nrow(cl)) {
-      cl$statistic <- signif(cl$statistic, digits)
-      print(cl, row.names = FALSE)
-    } else cat("  none\n")
-  }
+  t[num] <- lapply(t[num], function(v)
+    ifelse(is.na(v), "", as.character(signif(v, digits))))
+  names(t)[names(t) == "statistic"] <- if ("SS" %in% names(t)) "F" else "chi_square"
+  print(t, row.names = FALSE, na.print = "", right = FALSE)
   invisible(x)
 }
 
@@ -330,21 +364,12 @@ print.nested_anova <- function(x, digits = 3, ...) {
 
 .ss_between <- function(y, g) .ss_sum(y, g) - sum(y)^2 / length(y)
 
-# Level statistic: nested F (numeric) or summed chi-square (categorical).
-.nested_stat <- function(y, gk, gup, g0, df, df_e, numeric_y) {
-  if (numeric_y) {
-    ss <- .ss_sum(y, gk) - .ss_sum(y, gup)
-    sse <- sum(y^2) - .ss_sum(y, g0)
-    if (df_e < 1 || sse <= 1e-12) return(if (ss > 1e-12) Inf else 0)
-    (ss / df) / (sse / df_e)
-  } else {
-    tot <- 0
-    for (p in unique(gup)) {
-      i <- gup == p
-      if (length(unique(gk[i])) > 1) tot <- tot + .assoc_stat(y[i], gk[i], FALSE)
-    }
-    tot
-  }
+# sort key for clade names such as "1-2", "1-10"
+.natural_key <- function(x) {
+  p <- strsplit(x, "-", fixed = TRUE)
+  a <- suppressWarnings(as.numeric(vapply(p, `[`, "", 1)))
+  b <- suppressWarnings(as.numeric(vapply(p, function(z) z[length(z)], "")))
+  order(order(a, b, x))
 }
 
 .shuffle_within <- function(y, g) {

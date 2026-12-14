@@ -73,16 +73,26 @@ test_that("nested ANOVA on the cladogram matches lm() and finds the effect", {
                    c2 = factor(lab[, 3]))
   ref <- stats::anova(stats::lm(y ~ c2 + c2:c1 + c2:c1:h, df))
   tab <- res$table
-  expect_equal(tab$SS, unname(ref[["Sum Sq"]][c(3, 2, 1, 4)]), tolerance = 1e-8)
-  expect_equal(tab$statistic[1:3], unname(ref[["F value"]][c(3, 2, 1)]),
-               tolerance = 1e-8)
-  expect_equal(tab$p_F[1:3], unname(ref[["Pr(>F)"]][c(3, 2, 1)]), tolerance = 1e-8)
-  expect_true(all(tab$p_perm[2:3] <= 0.01))
-  expect_true(tab$p_perm[1] > 0.05)
-  expect_true(any(res$clades$clade == "2-2" & res$clades$p_value <= 0.05))
+  lvl <- tab[is.na(tab$clade) & tab$source != "Error", ]
+  expect_equal(lvl$source, c("2-step clades", "1-step clades", "0-step clades"))
+  expect_equal(c(lvl$SS, tab$SS[tab$source == "Error"]),
+               unname(ref[["Sum Sq"]]), tolerance = 1e-8)
+  expect_equal(lvl$statistic, unname(ref[["F value"]][1:3]), tolerance = 1e-8)
+  expect_equal(lvl$p_F, unname(ref[["Pr(>F)"]][1:3]), tolerance = 1e-8)
+  expect_true(all(lvl$p_perm[1:2] <= 0.01))
+  expect_true(lvl$p_perm[3] > 0.05)
+  # within-clade rows use the error mean square, as Table 1 of Templeton & Sing
+  w22 <- tab[which(tab$clade == "2-2"), ]
+  expect_equal(w22$statistic, w22$MS / tab$MS[tab$source == "Error"])
+  expect_true(w22$p_perm <= 0.01)
+  expect_true(tab$p_perm[which(tab$clade == "2-1")] > 0.05)
+  expect_output(print(res), "within 2-2")
 
   cat_res <- nested_anova(net, "location", design = d, B = 99)
-  expect_equal(cat_res$test, "nested contingency chi-square")
+  expect_equal(cat_res$test, "nested exact contingency analysis")
+  ct <- cat_res$table
+  expect_equal(ct$statistic[ct$source == "1-step clades"],
+               sum(ct$statistic[ct$clade %in% c("2-1", "2-2")]))
   expect_null(cat_res$table$SS)
 })
 
@@ -99,8 +109,9 @@ test_that("diploid nested ANOVA uses clade genotypes", {
   res <- nested_anova(net, "bp", ploidy = "diploid", B = 199)
   expect_equal(res$n, 21)
   expect_null(res$table$p_F)
-  top <- res$table[grepl("total", res$table$effect), ]
+  top <- res$table[res$table$source == "2-step clades", ]
   expect_true(top$p_perm <= 0.01)
+  expect_equal(sum(res$table$df[is.na(res$table$clade)]), 41)  # 42 copies - 1
   net$samples$sample[1] <- "lonely"
   expect_error(nested_anova(net, "bp", ploidy = "diploid", B = 9), "two sequences")
 })
