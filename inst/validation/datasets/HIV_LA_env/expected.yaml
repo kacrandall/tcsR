@@ -1,0 +1,10 @@
+# HIV-1 env clones from the LA transmission case (PNAS 2002,
+# doi:10.1073/pnas.222522599). Values recorded from tcsR 0.1.1
+# (regression check); confirm with TCS 1.21 output (add tcs_gml: ...).
+name: HIV-1 env LA
+alignment: HIV_LA_env.fasta
+n_haplotypes: 124
+limit: 13
+n_networks: 30
+network_length: 337
+n_intermediates: 229

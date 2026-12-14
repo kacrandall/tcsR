@@ -1,0 +1,164 @@
+---
+title: "tcsR validation report"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+params:
+  results: "tcsR_validation"
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE,
+                      fig.width = 8, fig.height = 4, dpi = 96)
+rd <- function(f) {
+  p <- file.path(params$results, f)
+  if (file.exists(p)) utils::read.csv(p) else NULL
+}
+info <- readLines(file.path(params$results, "run_info.txt"))
+tab <- function(x, digits = 3) knitr::kable(x, digits = digits, row.names = FALSE)
+```
+
+`r paste(info, collapse = " · ")`
+
+Simulated genealogies come from `simulate_coalescent()`: a Kingman
+coalescent tree with mutations under infinite sites (no homoplasy) or
+Jukes-Cantor (sites can change more than once). Because the true tree is
+known, the estimated network can be checked against it.
+
+## 1. Network recovery
+
+Each simulation has 50 sequences of 1,000 sites. `theta` is the expected
+number of pairwise differences per site. Columns are averages over
+replicates.
+
+* **networks**: separate networks at the 95% limit.
+* **split recall**: share of the true tree's informative splits (each a
+  branch carrying a mutation) that appear as a single link of the
+  network.
+* **distance match**: share of haplotype pairs in the same network whose
+  path length equals their number of differences.
+* **excess steps**: network length minus the true number of mutations,
+  with all networks joined (`connect_all`); 0 means the network is as
+  short as the true tree.
+* **loops**: alternative connections (cycles) in the joined network.
+
+```{r}
+rec <- rd("recovery.csv")
+if (!is.null(rec)) {
+  s <- aggregate(cbind(n_haplotypes, n_networks, split_recall, distance_match,
+                       all_excess_steps, all_loops, all_split_recall) ~ model + theta,
+                 data = rec, FUN = function(x) mean(x, na.rm = TRUE),
+                 na.action = na.pass)
+  names(s) <- c("model", "theta", "haplotypes", "networks", "split recall",
+                "distance match", "excess steps (joined)", "loops (joined)",
+                "split recall (joined)")
+  tab(s)
+}
+```
+
+## 2. Comparison with haplotypes::parsimnet
+
+30 sequences of 500 sites, theta = 0.005 (all within one network).
+
+```{r}
+op <- rd("other_packages.csv")
+if (!is.null(op)) {
+  tab(data.frame(
+    replicates = nrow(op),
+    `same limit` = mean(op$tcsR_limit == op$parsimnet_limit),
+    `same length` = mean(op$tcsR_length == op$parsimnet_length),
+    `tcsR = true length` = mean(op$tcsR_length == op$true_length),
+    `parsimnet = true length` = mean(op$parsimnet_length == op$true_length),
+    `tcsR seconds` = mean(op$tcsR_seconds),
+    `parsimnet seconds` = mean(op$parsimnet_seconds), check.names = FALSE))
+}
+```
+
+## 3. Parsimony limit
+
+The connection limit against `haplotypes::steplimit()`. tcsR integrates
+the Templeton et al. (1992) probability on the log scale; the two agree up
+to about 500 sites, and tcsR gives one or two more steps for longer
+sequences, where its integration matches brute-force numerical
+integration.
+
+```{r}
+lim <- rd("limit.csv")
+if (!is.null(lim)) tab(lim)
+```
+
+## 4. Summary statistics against pegas
+
+Largest absolute difference over replicates (Jukes-Cantor simulations).
+
+```{r}
+st <- rd("stats.csv")
+if (!is.null(st)) {
+  tab(data.frame(
+    statistic = c("nucleotide diversity (pi)", "Watterson's theta",
+                  "Tajima's D", "haplotype diversity"),
+    `max |tcsR - pegas|` = c(max(abs(st$pi_tcsR - st$pi_pegas)),
+                             max(abs(st$thetaW_tcsR - st$thetaW_pegas)),
+                             max(abs(st$D_tcsR - st$D_pegas)),
+                             max(abs(st$Hd_tcsR - st$Hd_pegas))),
+    check.names = FALSE), digits = 10)
+}
+```
+
+## 5. Genotype-phenotype association
+
+60 sequences, theta = 0.005, networks joined. A normal phenotype is
+shifted by `effect` standard deviations in the sequences below one true
+branch carrying 20-50% of the sample. Effect 0 gives the type I error
+(nominal 0.05); larger effects give the power. "Localised" means the tree
+scan's strongest branch is exactly the true branch.
+
+* **nested ANOVA, any level**: any level with permutation p <= 0.05 (no
+  correction across levels, as in the original method).
+* **nested ANOVA, Bonferroni**: smallest level p times the number of
+  levels.
+* **tree scan**: smallest step-down adjusted p <= 0.05 (family-wise).
+
+```{r}
+as <- rd("association.csv")
+if (!is.null(as)) {
+  s <- aggregate(cbind(nested_any_perm, nested_any_F, nested_min_perm_bonf,
+                       treescan_any, treescan_localised) ~ effect, data = as, FUN = mean)
+  s$replicates <- as.vector(table(as$effect))
+  names(s) <- c("effect (SD)", "nested ANOVA, any level (perm)",
+                "nested ANOVA, any level (F)", "nested ANOVA, Bonferroni",
+                "tree scan", "tree scan localised", "replicates")
+  tab(s)
+}
+```
+
+## 6. Recombination test
+
+Four clusters of five sequences, each `divergence` mutations from a common
+ancestor in 800 sites. In the recombinant runs, cluster 4 is cluster 1 to
+the left of a random breakpoint and cluster 2 to the right, plus three
+later mutations. Without recombination, any significant result is a false
+positive (family-wise, nominal 0.05).
+
+```{r}
+rc <- rd("recombination.csv")
+if (!is.null(rc)) {
+  s <- do.call(rbind, lapply(split(rc, list(rc$divergence, rc$recombinant)), function(d)
+    data.frame(divergence = d$divergence[1], recombinant = d$recombinant[1],
+               replicates = nrow(d), networks = mean(d$networks),
+               `any significant` = mean(d$any_significant),
+               `correct network` = mean(d$correct_network),
+               `breakpoint inside interval` = mean(d$breakpoint_error == 0, na.rm = TRUE),
+               `interval width` = stats::median(d$breakpoint_width, na.rm = TRUE),
+               check.names = FALSE)))
+  tab(s[order(s$recombinant, s$divergence), ])
+}
+```
+
+## 7. Validation data sets
+
+```{r}
+ds <- rd("datasets.csv")
+if (!is.null(ds)) tab(ds)
+```

@@ -179,6 +179,16 @@ scenarios and can be changed with `recommend_caller(thresholds = ...)`.
 PEHaplo and SAVAGE are not wrapped because they produce contigs without
 frequencies rather than full-length haplotypes.
 
+## Validation
+
+`validate_dataset()` checks data sets against expected results (and,
+optionally, TCS 1.21 output); see
+`system.file("validation", "datasets", "README.md", package = "tcsR")` to
+add your own. `inst/validation/run_validation.R` runs the simulation
+studies (network recovery against known coalescent genealogies, agreement
+with pegas and haplotypes, type I error and power of the association and
+recombination tests) and `validation_report.Rmd` renders the report.
+
 ## How it works
 
 * **Haplotypes.** Identical sequences are collapsed. A sequence with missing

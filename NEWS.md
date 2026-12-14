@@ -1,3 +1,14 @@
+# tcsR 0.1.2
+
+* Validation suite: `simulate_coalescent()` simulates genealogies with a
+  known haplotype tree; `compare_to_truth()` scores a network against it;
+  `compare_tcs_gml()` compares a network with TCS 1.21 output;
+  `validate_dataset()` checks data sets against an `expected.yaml`.
+  `inst/validation/run_validation.R` runs simulation studies of network
+  recovery, agreement with pegas and haplotypes, and the type I error and
+  power of the association and recombination tests, and
+  `validation_report.Rmd` renders the report.
+
 # tcsR 0.1.1
 
 * Character changes on the network: `edge_mutations()` lists the alignment

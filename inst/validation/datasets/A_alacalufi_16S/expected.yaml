@@ -1,0 +1,10 @@
+# Alsodes alacalufi 16S rRNA (Mol Ecol 2009 18:904-918).
+# Values recorded from tcsR 0.1.1 (regression check). Replace or confirm
+# with the published network or TCS 1.21 output (add tcs_gml: ...).
+name: A. alacalufi 16S
+alignment: A_alacalufi_16S.nex
+n_haplotypes: 12
+limit: 9
+n_networks: 1
+network_length: 12
+n_intermediates: 1
