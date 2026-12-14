@@ -1,0 +1,6 @@
+"step","seconds","peak_mb","ok"
+"read alignment + meta",2.808,512.1,TRUE
+"tcs()",26.985,1345.8,TRUE
+"group_table(region)",0.00499999999999901,401.4,TRUE
+"plot (png)",62.588,1202.4,TRUE
+"saveRDS",20.444,432,TRUE

@@ -120,3 +120,19 @@ test_that("homoplasy_sites marks sites whose changes all lie in loops", {
   expect_equal(hs$site[!hs$loop_only], 291)
   expect_true(all(hs$site[!hs$loop_only] %in% s$homoplasy_sites))
 })
+
+test_that("whole-genome-length alignments work (keys over 10,000 bytes)", {
+  set.seed(3)
+  L <- 30000
+  base <- sample(c("A", "C", "G", "T"), L, TRUE)
+  mk <- function(sites) { s <- base; s[sites] <- ifelse(s[sites] == "A", "C", "A"); paste(s, collapse = "") }
+  x <- c(a = mk(integer(0)), b = mk(5), c = mk(c(5, 20000, 29000)),
+         d = mk(c(5, 20000, 29000, 100)), e = mk(c(5, 20000, 29000, 100)))
+  substr(x["e"], 10, 50) <- strrep("N", 41)
+  net <- tcs(x)
+  expect_equal(nrow(net$haplotypes), 4)
+  expect_equal(unname(net$assignment[["e"]]), unname(net$assignment[["d"]]))
+  expect_equal(sum(igraph::V(net$graph)$type == "intermediate"), 1)
+  expect_true(all(nchar(net$sequences) == L))
+  expect_equal(unname(net$sequences[net$assignment[["a"]]]), unname(x["a"]))
+})

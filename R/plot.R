@@ -12,7 +12,8 @@
 #' @param labels Show haplotype labels (static plot).
 #' @param layout Layout function taking an igraph graph and returning a
 #'   two-column matrix. The default is stress majorisation, which keeps
-#'   one-step edges at near-equal length.
+#'   one-step edges at near-equal length (sparse stress with 100 pivots for
+#'   networks of more than 3,000 nodes, to keep memory in check).
 #' @param mutations Show the character change(s) on each link: in the
 #'   static plot as labels (for example `A123G`, alignment column 123 from A
 #'   to G); in the interactive plot as link labels. Hovering over a link in
@@ -326,8 +327,16 @@ plot.tcs_network <- function(x, interactive = FALSE, labels = TRUE,
       sub_xy <- matrix(0, 1, 2)
     } else {
       sg <- igraph::induced_subgraph(g, idx)
-      sub_xy <- graphlayouts::layout_with_stress(
-        sg, weights = igraph::E(sg)$draw_len)
+      # Full stress needs all pairwise graph distances (memory grows with
+      # the square of the network size); large networks use sparse stress
+      # with pivots instead.
+      sub_xy <- if (length(idx) > 3000L) {
+        graphlayouts::layout_with_sparse_stress(
+          sg, pivots = min(100L, length(idx)),
+          weights = igraph::E(sg)$draw_len)
+      } else {
+        graphlayouts::layout_with_stress(sg, weights = igraph::E(sg)$draw_len)
+      }
     }
     sub_xy <- sweep(sub_xy, 2, apply(sub_xy, 2, min))
     boxes[[length(boxes) + 1L]] <- list(idx = idx, xy = sub_xy,

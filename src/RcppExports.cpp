@@ -47,6 +47,64 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// pack_seqs
+IntegerMatrix pack_seqs(const IntegerMatrix& x);
+RcppExport SEXP _tcsR_pack_seqs(SEXP xSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const IntegerMatrix& >::type x(xSEXP);
+    rcpp_result_gen = Rcpp::wrap(pack_seqs(x));
+    return rcpp_result_gen;
+END_RCPP
+}
+// diff_packed
+IntegerVector diff_packed(const IntegerMatrix& p, const IntegerVector& s, const IntegerVector& rows, int nrows);
+RcppExport SEXP _tcsR_diff_packed(SEXP pSEXP, SEXP sSEXP, SEXP rowsSEXP, SEXP nrowsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const IntegerMatrix& >::type p(pSEXP);
+    Rcpp::traits::input_parameter< const IntegerVector& >::type s(sSEXP);
+    Rcpp::traits::input_parameter< const IntegerVector& >::type rows(rowsSEXP);
+    Rcpp::traits::input_parameter< int >::type nrows(nrowsSEXP);
+    rcpp_result_gen = Rcpp::wrap(diff_packed(p, s, rows, nrows));
+    return rcpp_result_gen;
+END_RCPP
+}
+// pairwise_packed
+IntegerMatrix pairwise_packed(const IntegerMatrix& p);
+RcppExport SEXP _tcsR_pairwise_packed(SEXP pSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const IntegerMatrix& >::type p(pSEXP);
+    rcpp_result_gen = Rcpp::wrap(pairwise_packed(p));
+    return rcpp_result_gen;
+END_RCPP
+}
+// site_row_summary
+List site_row_summary(const IntegerMatrix& x);
+RcppExport SEXP _tcsR_site_row_summary(SEXP xSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const IntegerMatrix& >::type x(xSEXP);
+    rcpp_result_gen = Rcpp::wrap(site_row_summary(x));
+    return rcpp_result_gen;
+END_RCPP
+}
+// first_identical_row
+IntegerVector first_identical_row(const IntegerMatrix& x);
+RcppExport SEXP _tcsR_first_identical_row(SEXP xSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const IntegerMatrix& >::type x(xSEXP);
+    rcpp_result_gen = Rcpp::wrap(first_identical_row(x));
+    return rcpp_result_gen;
+END_RCPP
+}
 // pileup_counts
 IntegerMatrix pileup_counts(const CharacterVector& bases, const CharacterVector& ref);
 RcppExport SEXP _tcsR_pileup_counts(SEXP basesSEXP, SEXP refSEXP) {
@@ -64,6 +122,11 @@ static const R_CallMethodDef CallEntries[] = {
     {"_tcsR_pairwise_diff", (DL_FUNC) &_tcsR_pairwise_diff, 1},
     {"_tcsR_diff_to_all", (DL_FUNC) &_tcsR_diff_to_all, 3},
     {"_tcsR_bfs_dist", (DL_FUNC) &_tcsR_bfs_dist, 3},
+    {"_tcsR_pack_seqs", (DL_FUNC) &_tcsR_pack_seqs, 1},
+    {"_tcsR_diff_packed", (DL_FUNC) &_tcsR_diff_packed, 4},
+    {"_tcsR_pairwise_packed", (DL_FUNC) &_tcsR_pairwise_packed, 1},
+    {"_tcsR_site_row_summary", (DL_FUNC) &_tcsR_site_row_summary, 1},
+    {"_tcsR_first_identical_row", (DL_FUNC) &_tcsR_first_identical_row, 1},
     {"_tcsR_pileup_counts", (DL_FUNC) &_tcsR_pileup_counts, 2},
     {NULL, NULL, 0}
 };

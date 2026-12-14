@@ -1,0 +1,18 @@
+records	9448682
+exact_date	9358222
+date_region_country_complete_good	7585045
+region_month_cells	415
+chosen	10000
+passing_with_division	7585044
+passing_with_location	255607
+passing_with_pango_lineage	7585044
+passing_with_Nextclade_pango	7584866
+passing_with_clade_nextstrain	7584866
+passing_with_clade_who	6805654
+passing_with_age	1788602
+passing_with_sex	1804734
+passing_with_originating_lab	6826832
+passing_with_submitting_lab	7585045
+regions	6
+countries	96
+date_range	2019-12-23	2026-11-23

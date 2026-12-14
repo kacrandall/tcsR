@@ -126,6 +126,12 @@ export_network <- function(net, file, format = c("gml", "graphml", "csv")) {
     return(invisible(out))
   }
   igraph::E(g)$beyond_limit <- as.integer(igraph::E(g)$beyond_limit)
-  igraph::write_graph(g, file, format = format)
+  if (format == "gml") {
+    # Recent igraph versions need the node ids spelled out (one per vertex).
+    igraph::write_graph(g, file, format = "gml",
+                        id = seq_len(igraph::vcount(g)) - 1)
+  } else {
+    igraph::write_graph(g, file, format = format)
+  }
   invisible(file)
 }
