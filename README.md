@@ -187,7 +187,8 @@ optionally, TCS 1.21 output); see
 add your own. `inst/validation/run_validation.R` runs the simulation
 studies (network recovery against known coalescent genealogies, agreement
 with pegas and haplotypes, type I error and power of the association and
-recombination tests) and `validation_report.Rmd` renders the report.
+recombination tests, plus homoplasy and recombination simulated with
+`simulate_arg()`) and `validation_report.Rmd` renders the report.
 
 ## How it works
 

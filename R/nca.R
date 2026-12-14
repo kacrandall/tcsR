@@ -210,7 +210,11 @@ print.nested_design <- function(x, ...) {
 #'   (`source`, `level`, `clade`, `df`, sums of squares and mean squares for
 #'   quantitative phenotypes, the F or chi-square `statistic`, the F-test
 #'   `p_F` for haploid quantitative data, and the permutation `p_perm`),
-#'   plus the error row; `contrasts`, the adjacent-subclade contrasts of
+#'   plus the error row. `p_bonferroni` (and `p_F_bonferroni`) adjust the
+#'   level rows for the number of nesting levels tested, and the
+#'   within-clade rows for the number of clades tested at that level, so the
+#'   chance of any false positive stays at the nominal level; `p_perm` and
+#'   `p_F` are the unadjusted values of the original method. `contrasts`, the adjacent-subclade contrasts of
 #'   average excesses within significant clades (quantitative phenotypes);
 #'   and the `design`.
 #' @references Templeton AR, Boerwinkle E, Sing CF (1987) Genetics
@@ -268,7 +272,8 @@ nested_anova <- function(net, phenotype, design = NULL,
 
   if (numeric_y && ploidy == "diploid") {
     ae <- .nested_average_excess(y_ind, ind, g, short, L, B, alpha, design)
-    return(structure(list(table = ae$table, contrasts = ae$contrasts,
+    return(structure(list(table = .bonferroni_levels(ae$table),
+                          contrasts = ae$contrasts,
                           design = design, phenotype = phenotype,
                           ploidy = ploidy,
                           test = "nested permutational analysis of average excesses",
@@ -364,7 +369,8 @@ nested_anova <- function(net, phenotype, design = NULL,
   if (!numeric_y) tab$SS <- tab$MS <- NULL
   if (nrow(tab) && all(is.na(tab$p_F))) tab$p_F <- NULL
   rownames(tab) <- NULL
-  structure(list(table = tab, contrasts = contrasts, design = design,
+  structure(list(table = .bonferroni_levels(tab), contrasts = contrasts,
+                 design = design,
                  phenotype = phenotype, ploidy = ploidy,
                  test = if (numeric_y) "nested analysis of variance" else
                    "nested exact contingency analysis",
@@ -547,6 +553,26 @@ print.nested_anova <- function(x, digits = 4, ...) {
     if (any(is.finite(d))) out <- rbind(out, c(a, b))
   }
   out
+}
+
+# Bonferroni adjustment: level rows across the nesting levels tested;
+# within-clade rows across the clades tested at the same level.
+.bonferroni_levels <- function(tab) {
+  if (!nrow(tab)) return(tab)
+  lvl <- is.na(tab$clade) & tab$source != "Error"
+  adj <- function(p) {
+    out <- rep(NA_real_, nrow(tab))
+    out[lvl] <- pmin(1, p[lvl] * sum(lvl))
+    w <- !is.na(tab$clade)
+    for (l in unique(tab$level[w])) {
+      i <- w & tab$level == l
+      out[i] <- pmin(1, p[i] * sum(i))
+    }
+    out
+  }
+  tab$p_bonferroni <- adj(tab$p_perm)
+  if ("p_F" %in% names(tab)) tab$p_F_bonferroni <- adj(tab$p_F)
+  tab
 }
 
 # sort key for clade names such as "1-2", "1-10"

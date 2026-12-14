@@ -38,7 +38,11 @@ nesting level followed by one row per nesting clade within it
 (\code{source}, \code{level}, \code{clade}, \code{df}, sums of squares and mean squares for
 quantitative phenotypes, the F or chi-square \code{statistic}, the F-test
 \code{p_F} for haploid quantitative data, and the permutation \code{p_perm}),
-plus the error row; \code{contrasts}, the adjacent-subclade contrasts of
+plus the error row. \code{p_bonferroni} (and \code{p_F_bonferroni}) adjust the
+level rows for the number of nesting levels tested, and the
+within-clade rows for the number of clades tested at that level, so the
+chance of any false positive stays at the nominal level; \code{p_perm} and
+\code{p_F} are the unadjusted values of the original method. \code{contrasts}, the adjacent-subclade contrasts of
 average excesses within significant clades (quantitative phenotypes);
 and the \code{design}.
 }

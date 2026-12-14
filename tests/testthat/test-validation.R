@@ -39,3 +39,25 @@ test_that("validation data sets pass", {
   expect_true(nrow(res) >= 10)
   expect_true(all(res$pass))
 })
+
+test_that("simulate_arg gives the expected number of mutations and no breakpoints without recombination", {
+  s <- simulate_arg(10, 200, theta = 0.01, seed = 1)
+  expect_length(s$sequences, 10)
+  expect_equal(unique(nchar(s$sequences)), 200)
+  expect_equal(s$recombinations, 0)
+  expect_length(s$breakpoints, 0)
+  m <- vapply(1:60, function(r) simulate_arg(10, 200, 0.01, seed = r)$true_length, 0)
+  expect_lt(abs(mean(m) - 0.01 * 200 * sum(1 / 1:9)), 4 * stats::sd(m) / sqrt(60))
+})
+
+test_that("simulate_arg produces recombination and homoplasy when asked", {
+  s <- simulate_arg(20, 500, theta = 0.01, rho = 20, seed = 2)
+  expect_gt(s$recombinations, 0)
+  expect_gt(length(s$breakpoints), 0)
+  h <- simulate_arg(20, 500, theta = 0.02, gamma_shape = 0.1, seed = 3)
+  expect_gt(length(h$homoplasy_sites), 0)
+  tab <- table(h$mutations$site)
+  expect_setequal(h$homoplasy_sites, as.integer(names(tab)[tab > 1]))
+  net <- tcs(simulate_arg(20, 500, 0.01, seed = 4)$sequences, connect_all = TRUE)
+  expect_s3_class(net, "tcs_network")
+})

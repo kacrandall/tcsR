@@ -116,8 +116,8 @@ scan's strongest branch is exactly the true branch.
 
 * **nested ANOVA, any level**: any level with permutation p <= 0.05 (no
   correction across levels, as in the original method).
-* **nested ANOVA, Bonferroni**: smallest level p times the number of
-  levels.
+* **nested ANOVA, Bonferroni**: any level with `p_bonferroni` <= 0.05
+  (level p times the number of levels).
 * **tree scan**: smallest step-down adjusted p <= 0.05 (family-wise).
 
 ```{r}
@@ -156,7 +156,113 @@ if (!is.null(rc)) {
 }
 ```
 
-## 7. Validation data sets
+## 7. Simulating homoplasy and recombination
+
+`simulate_arg()` simulates the coalescent with recombination (Hudson 1983)
+and puts mutations on each site's own genealogy under Jukes-Cantor, with
+optional gamma rate variation among sites. A small gamma shape sends most
+mutations to a few fast sites, which then change more than once
+(homoplasy). The true mutations, the sites that changed more than once and
+the breakpoints between genealogies are returned.
+
+The simulator is checked first: mean numbers of mutations against
+theta x L x a_n, and recombination events against msprime 1.x
+(`sim_ancestry(5 diploids, L = 200, recombination_rate = 0.0125,
+population_size = 1, coalescing_segments_only = FALSE)`, 1000 replicates;
+the expected count from Hudson and Kaplan's formula, rho x a_n = 14.1, is
+a lower approximation).
+
+```{r}
+sc <- rd("arg_simulator.csv")
+if (!is.null(sc)) tab(sc, 2)
+```
+
+### 7a. Homoplasy (no recombination)
+
+30 sequences, 800 sites, theta = 0.01, networks joined, gamma shape from
+`Inf` (equal rates) to 0.1 (strong rate variation). "True homoplastic
+sites" changed more than once in the simulation; "called" sites are those
+`homoplasy_sites()` reports (more than one change on the network);
+"correct" are called sites that are truly homoplastic. Recall can be below
+1 because some repeat changes leave no trace (for example a reversal on
+the same branch, or two changes on single-sequence branches). Inside a
+loop every site that changes on one side also changes on the other, so
+all of them are called although only some are truly homoplastic;
+`homoplasy_sites()` marks these `loop_only`, and the "outside loops"
+columns count only the sites with a change on a link outside any loop.
+The association columns are the type I error with a random normal
+phenotype (nominal 0.05). The recombination-test column is the false
+positive rate at theta = 0.03 (networks not joined, so the test has
+separate networks to compare).
+
+```{r}
+ho <- rd("homoplasy.csv")
+summ <- function(d, key) {
+  do.call(rbind, lapply(split(d, d[[key]]), function(x) data.frame(
+    key = x[[key]][1], replicates = nrow(x),
+    `true homoplastic sites` = mean(x$true_homoplasy_sites),
+    `sites called` = mean(x$called),
+    precision = sum(x$called_correct) / max(1, sum(x$called)),
+    recall = sum(x$called_correct) / max(1, sum(x$true_homoplasy_sites)),
+    `called outside loops` = mean(x$called_outside_loops),
+    `precision outside loops` = sum(x$correct_outside_loops) / max(1, sum(x$called_outside_loops)),
+    loops = mean(x$loops), `excess steps` = mean(x$excess_steps),
+    `split recall` = mean(x$split_recall, na.rm = TRUE),
+    `nested ANOVA (Bonferroni)` = mean(x$nested_bonferroni),
+    `tree scan` = mean(x$treescan),
+    check.names = FALSE)))
+}
+if (!is.null(ho)) {
+  s <- summ(ho, "gamma_shape"); names(s)[1] <- "gamma shape"
+  s <- s[order(-s[[1]]), ]
+  s$`recombination test false positive` <- tapply(ho$rt_false_positive, ho$gamma_shape, mean)[as.character(s[[1]])]
+  tab(s)
+}
+```
+
+### 7b. Recombination (equal rates)
+
+Same settings with rho = 4Nr for the whole sequence from 0 to 50.
+"Breakpoints" counts changes between neighbouring sites' genealogies.
+With recombination, sites can disagree with one another without any
+repeat mutation, so tcsR draws loops and reports apparent homoplasy:
+here every called homoplastic site is a false call in the strict sense,
+and the precision column shows how much of the apparent homoplasy is
+really recombination. Split recall is against the splits of every
+mutation's own genealogy, which conflict with one another under
+recombination, so it cannot reach 1.
+
+The recombination test was run at theta = 0.03 without joining networks.
+"Interval holds a breakpoint" is the share of significant results whose
+reported interval contains a true breakpoint; "random interval" is the same
+share for an interval of equal width placed at random, so the difference
+shows how much better than chance the localisation is.
+
+```{r}
+ar <- rd("arg_recombination.csv")
+if (!is.null(ar)) {
+  s <- summ(ar, "rho"); names(s)[1] <- "rho"
+  s$`recombination events` <- tapply(ar$recombinations, ar$rho, mean)[as.character(s$rho)]
+  s$breakpoints <- tapply(ar$breakpoints, ar$rho, mean)[as.character(s$rho)]
+  tab(s[, c(1, 2, 14, 15, 3:13)])
+}
+```
+
+```{r}
+if (!is.null(ar)) {
+  r2 <- do.call(rbind, lapply(split(ar, ar$rho), function(x) data.frame(
+    rho = x$rho[1], networks = mean(x$rt_networks),
+    `runs with triplets` = mean(x$rt_triplets > 0),
+    `significant` = mean(x$rt_significant),
+    `interval holds a breakpoint` = mean(x$rt_interval_has_breakpoint, na.rm = TRUE),
+    `random interval` = mean(x$rt_random_interval, na.rm = TRUE),
+    `median width` = stats::median(x$rt_interval_width, na.rm = TRUE),
+    check.names = FALSE)))
+  tab(r2)
+}
+```
+
+## 8. Validation data sets
 
 ```{r}
 ds <- rd("datasets.csv")

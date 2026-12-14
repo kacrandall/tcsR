@@ -112,3 +112,11 @@ test_that("codon effects use the standard genetic code", {
   expect_equal(unname(eff["A5G"]), "nonsynonymous")   # AAA -> AGA, K -> R
   expect_equal(unname(m$aa_change[m$label == "A5G"]), "K2R")
 })
+
+test_that("homoplasy_sites marks sites whose changes all lie in loops", {
+  s <- simulate_arg(30, 800, 0.01, gamma_shape = 0.1, seed = 5007)
+  hs <- homoplasy_sites(tcs(s$sequences, connect_all = TRUE))
+  expect_true("loop_only" %in% names(hs))
+  expect_equal(hs$site[!hs$loop_only], 291)
+  expect_true(all(hs$site[!hs$loop_only] %in% s$homoplasy_sites))
+})

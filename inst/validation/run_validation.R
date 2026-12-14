@@ -118,7 +118,7 @@ val_association <- function(reps = 100, effects = c(0, 0.5, 1, 2), n = 60,
       effect = d, rep = r,
       nested_any_perm = any(lvl$p_perm <= 0.05),
       nested_any_F = any(lvl$p_F <= 0.05, na.rm = TRUE),
-      nested_min_perm_bonf = min(1, min(lvl$p_perm) * nrow(lvl)) <= 0.05,
+      nested_min_perm_bonf = any(lvl$p_bonferroni <= 0.05),
       treescan_any = min(ts$branches$p_adjusted) <= 0.05,
       treescan_localised = any(vapply(sides, identical, TRUE, true_haps)))
   }
@@ -169,6 +169,108 @@ val_recombination <- function(reps = 100, divs = c(20, 40, 80)) {
   do.call(rbind, out)
 }
 
+# 7. Homoplasy and recombination (simulate_arg) --------------------------------
+# Check the simulator itself: mean number of mutations against theta * a_n
+# and recombination events against msprime (see the report).
+val_arg_simulator <- function(reps = 300, n = 10, L = 200, theta = 0.01, rho = 5) {
+  a_n <- sum(1 / seq_len(n - 1))
+  m0 <- vapply(seq_len(reps), function(r) simulate_arg(n, L, theta, seed = r)$true_length, 0)
+  r1 <- lapply(seq_len(reps), function(r) simulate_arg(n, L, theta, rho = rho, seed = r))
+  data.frame(
+    quantity = c("mutations, rho = 0", "mutations, rho = 5", "recombination events, rho = 5"),
+    simulated = c(mean(m0), mean(vapply(r1, `[[`, 0, "true_length")),
+                  mean(vapply(r1, `[[`, 0, "recombinations"))),
+    se = c(stats::sd(m0), stats::sd(vapply(r1, `[[`, 0, "true_length")),
+           stats::sd(vapply(r1, `[[`, 0, "recombinations"))) / sqrt(reps),
+    expected = c(theta * L * a_n, theta * L * a_n, NA),
+    msprime = c(NA, NA, 15.11), msprime_se = c(NA, NA, 0.21),
+    reps = reps)
+}
+
+# Sites that tcsR calls homoplastic against the sites that truly mutated
+# more than once.
+.homoplasy_calls <- function(net, sim) {
+  hs <- homoplasy_sites(net)
+  called <- hs$site
+  firm <- hs$site[!hs$loop_only]
+  truth <- sim$homoplasy_sites
+  c(true_homoplasy_sites = length(truth), called = length(called),
+    called_correct = sum(called %in% truth),
+    called_outside_loops = length(firm), correct_outside_loops = sum(firm %in% truth))
+}
+
+# Null phenotype: share of runs with a significant nested ANOVA (Bonferroni)
+# and tree scan (family-wise).
+.null_association <- function(net, sim, r, B) {
+  set.seed(r)
+  net$metadata <- data.frame(sample = names(sim$sequences),
+                             y = stats::rnorm(length(sim$sequences)))
+  na <- nested_anova(net, "y", B = B, seed = r)
+  lvl <- na$table[is.na(na$table$clade) & na$table$source != "Error", ]
+  ts <- tree_scan(net, "y", B = B, seed = r)
+  c(nested_bonferroni = any(lvl$p_bonferroni <= 0.05),
+    treescan = min(ts$branches$p_adjusted) <= 0.05)
+}
+
+# Homoplasy: no recombination, gamma rate variation among sites.
+val_homoplasy <- function(reps = 100, shapes = c(Inf, 1, 0.3, 0.1), n = 30,
+                          L = 800, theta = 0.01, theta_rt = 0.03, B = 199) {
+  out <- list()
+  for (a in shapes) for (r in seq_len(reps)) {
+    sim <- simulate_arg(n, L, theta, gamma_shape = a, seed = 5000 + r)
+    net <- tcs(sim$sequences, connect_all = TRUE)
+    ct <- compare_to_truth(net, sim)
+    hc <- .homoplasy_calls(net, sim)
+    na <- .null_association(net, sim, r, B)
+    # recombination test on separate networks (higher theta), no recombination
+    sim2 <- simulate_arg(n, L, theta_rt, gamma_shape = a, seed = 6000 + r)
+    net2 <- tcs(sim2$sequences)
+    rt <- recombination_test(net2)
+    out[[length(out) + 1L]] <- data.frame(
+      gamma_shape = a, rep = r, ct, t(hc), t(na),
+      rt_networks = length(unique(net2$haplotypes$network)),
+      rt_triplets = nrow(rt),
+      rt_false_positive = nrow(rt) > 0 && any(rt$significant))
+  }
+  do.call(rbind, out)
+}
+
+# Recombination: equal rates, rho from 0 upwards.
+val_arg_recombination <- function(reps = 100, rhos = c(0, 2, 10, 50), n = 30,
+                                  L = 800, theta = 0.01, theta_rt = 0.03, B = 199) {
+  out <- list()
+  for (rho in rhos) for (r in seq_len(reps)) {
+    sim <- simulate_arg(n, L, theta, rho = rho, seed = 7000 + r)
+    net <- tcs(sim$sequences, connect_all = TRUE)
+    ct <- compare_to_truth(net, sim)
+    hc <- .homoplasy_calls(net, sim)
+    na <- .null_association(net, sim, r, B)
+    sim2 <- simulate_arg(n, L, theta_rt, rho = rho, seed = 8000 + r)
+    net2 <- tcs(sim2$sequences)
+    rt <- recombination_test(net2)
+    sig <- if (nrow(rt)) rt[rt$significant, ] else rt
+    bp <- sim2$breakpoints
+    inside <- baseline <- NA
+    if (nrow(sig) && !is.na(sig$break_after[1]) && !is.na(sig$break_before[1])) {
+      lo <- sig$break_after[1]; hi <- sig$break_before[1]
+      inside <- any(bp > lo & bp <= hi)
+      # chance that a random interval of the same width holds a breakpoint
+      w <- hi - lo
+      starts <- seq_len(max(1, L - w))
+      baseline <- mean(vapply(starts, function(s0) any(bp > s0 & bp <= s0 + w), TRUE))
+    }
+    out[[length(out) + 1L]] <- data.frame(
+      rho = rho, rep = r, ct, recombinations = sim$recombinations,
+      breakpoints = length(sim$breakpoints), t(hc), t(na),
+      rt_networks = length(unique(net2$haplotypes$network)),
+      rt_triplets = nrow(rt), rt_significant = nrow(sig) > 0,
+      rt_breakpoints = length(bp),
+      rt_interval_width = if (nrow(sig)) sig$break_before[1] - sig$break_after[1] else NA,
+      rt_interval_has_breakpoint = inside, rt_random_interval = baseline)
+  }
+  do.call(rbind, out)
+}
+
 # Run everything ----------------------------------------------------------------
 run_validation <- function(out_dir = "tcsR_validation", reps = 100) {
   dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
@@ -181,6 +283,9 @@ run_validation <- function(out_dir = "tcsR_validation", reps = 100) {
   msg("statistics"); save(val_stats(reps = max(10, reps %/% 3)), "stats.csv")
   msg("association tests"); save(val_association(reps = reps), "association.csv")
   msg("recombination"); save(val_recombination(reps = reps), "recombination.csv")
+  msg("simulator check"); save(val_arg_simulator(), "arg_simulator.csv")
+  msg("homoplasy"); save(val_homoplasy(reps = reps), "homoplasy.csv")
+  msg("recombination (coalescent)"); save(val_arg_recombination(reps = reps), "arg_recombination.csv")
   msg("data sets"); save(validate_dataset(system.file("validation", "datasets", package = "tcsR")),
                          "datasets.csv")
   writeLines(c(paste("tcsR", utils::packageVersion("tcsR")), paste("reps", reps),

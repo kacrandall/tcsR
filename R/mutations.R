@@ -101,22 +101,35 @@ edge_mutations <- function(net, offset = 0, frame = NULL) {
 #' many homoplasies clustered along the sequence can point to recombination
 #' (see [recombination_test()]).
 #'
+#' A loop in the network is drawn because the data allow more than one
+#' path, so every site that changes along the loop changes on both sides of
+#' it, and it is not known which of those sites is the homoplastic one.
+#' Such sites are marked `loop_only`: all their changes lie on links that
+#' are part of a loop. Sites with changes outside loops are homoplastic on
+#' every resolution of the network.
+#'
 #' @inheritParams edge_mutations
 #' @return A data frame with one row per site that changes more than once:
-#'   `site`, number of `changes`, the `changes` themselves and the links
-#'   they are on.
+#'   `site`, number of `changes`, the `changes` themselves, the links they
+#'   are on and `loop_only`.
 #' @export
 homoplasy_sites <- function(net, offset = 0) {
   mu <- edge_mutations(net, offset = offset)
   if (!nrow(mu)) {
     return(data.frame(site = integer(0), n_changes = integer(0),
-                      changes = character(0), links = character(0)))
+                      changes = character(0), links = character(0),
+                      loop_only = logical(0)))
   }
+  g <- net$graph
+  br <- igraph::ends(g, igraph::bridges(g))
+  bridge_key <- c(paste(br[, 1], br[, 2]), paste(br[, 2], br[, 1]))
+  mu$in_loop <- !paste(mu$from, mu$to) %in% bridge_key
   sp <- split(mu, mu$site)
   out <- do.call(rbind, lapply(sp, function(d) data.frame(
     site = d$site[1], n_changes = nrow(d),
     changes = paste(unique(paste0(d$from_state, ">", d$to_state)), collapse = ", "),
     links = paste(paste(d$from, d$to, sep = "-"), collapse = "; "),
+    loop_only = all(d$in_loop),
     stringsAsFactors = FALSE)))
   out <- out[out$n_changes > 1, , drop = FALSE]
   out <- out[order(-out$n_changes, out$site), , drop = FALSE]

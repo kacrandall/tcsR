@@ -1,3 +1,20 @@
+# tcsR 0.1.3
+
+* `nested_anova()` adds Bonferroni-adjusted p values: `p_bonferroni`
+  (permutation) and `p_F_bonferroni` (F test). Level rows are multiplied by
+  the number of nesting levels; within-clade rows by the number of clades
+  tested at that level.
+* `simulate_arg()` simulates sequences under the coalescent with
+  recombination (Hudson 1983), Jukes-Cantor mutation and gamma rate
+  variation among sites, returning the true mutations, homoplastic sites and
+  breakpoints. It matches theta x a_n for mutations and msprime for the
+  number of recombination events.
+* Validation suite: new experiments on homoplasy (gamma rate variation) and
+  recombination (rho 0 to 50) score network loops and length, the
+  `homoplasy_sites()` calls, the null behaviour of the association tests and
+  the false positive rate, power and breakpoint placement of
+  `recombination_test()`.
+
 # tcsR 0.1.2
 
 * Validation suite: `simulate_coalescent()` simulates genealogies with a
