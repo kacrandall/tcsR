@@ -72,8 +72,9 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
   code <- .encode(aln, gaps = gaps, ambiguity = ambiguity)
   # Only columns with more than one state can separate haplotypes. Working on
   # those alone gives the same network and makes whole genomes feasible.
-  sites <- .variable_sites(code)
-  col <- .collapse(code, sites)
+  summ <- .site_row_summary(code)
+  sites <- if (length(summ$sites)) summ$sites else 1L
+  col <- .collapse(code, sites, summ$nmiss)
   H <- code[col$rep, , drop = FALSE]
   k <- nrow(H)
   hap_ids <- sprintf("H%0*d", nchar(k), seq_len(k))
@@ -95,7 +96,7 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
   lim <- if (is.null(limit)) plim$limit else as.integer(limit)
 
   Hv <- H[, sites, drop = FALSE]
-  D <- if (k > 1L) .pairwise_diff(Hv) else matrix(0L, 1L, 1L)
+  D <- if (k > 1L) .pairwise_packed(.pack_seqs(Hv)) else matrix(0L, 1L, 1L)
   net <- .build_network(Hv, D, lim, connect_all)
   node_seqs <- .node_sequences(H, net$nodes, sites, net$origin)
   rm(code)
@@ -133,7 +134,7 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
   haplotypes <- data.frame(
     id = hap_ids,
     frequency = freq,
-    n_missing = rowSums(H == 0L),
+    n_missing = as.numeric(summ$nmiss[col$rep]),
     ambiguous = col$ambiguous,
     network = as.integer(factor(comp[sampled])),
     stringsAsFactors = FALSE
@@ -169,6 +170,8 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
   cap <- max(16L, 4L * k)
   nodes <- matrix(0L, cap, L)
   nodes[seq_len(k), ] <- H
+  # Bit-packed copy of `nodes` (see .pack_seqs) for fast distances.
+  P <- .pack_seqs(nodes)
   n <- k
   adj <- vector("list", cap)
   for (i in seq_len(cap)) adj[[i]] <- integer(0)
@@ -212,11 +215,13 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
     if (!is.null(hit)) return(hit)
     if (n == nrow(nodes)) {
       nodes <<- rbind(nodes, matrix(0L, nrow(nodes), L))
+      P <<- rbind(P, matrix(0L, nrow(P), ncol(P)))
       adj <<- c(adj, rep(list(integer(0)), length(adj)))
       origin <<- c(origin, integer(length(origin)))
     }
     n <<- n + 1L
     nodes[n, ] <<- s
+    P[n, ] <<- .pack_seqs(matrix(s, 1L))
     origin[n] <<- from
     store_key(key, n)
     n
@@ -230,15 +235,15 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
     ga <- .bfs_dist(adj, a, n)
     if (ga[b] >= 0L && ga[b] <= delta) return(invisible())
     gb <- .bfs_dist(adj, b, n)
-    sa <- .diff_to_all(nodes, nodes[a, ], n)
-    sb <- .diff_to_all(nodes, nodes[b, ], n)
+    sa <- .diff_packed(P, P[a, ], integer(0), n)
+    sb <- .diff_packed(P, P[b, ], integer(0), n)
     on_geo <- sa + sb == delta
     V <- which(on_geo & ga == sa)
     W <- which(on_geo & gb == sb)
     best <- c(a, b)
     best_d <- delta
     for (v in V) {
-      dw <- .diff_to_all(nodes[W, , drop = FALSE], nodes[v, ], length(W))
+      dw <- .diff_packed(P, P[v, ], W, 0L)
       ok <- which(sa[v] + dw + sb[W] == delta & dw > 0L)
       if (length(ok)) {
         j <- ok[which.min(dw[ok])]
@@ -311,8 +316,8 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
 .node_sequences <- function(H, nodes, sites, origin) {
   k <- nrow(H)
   lut <- c("N", "A", "C", "M", "G", "R", "S", "V", "T", "W", "Y", "H",
-           "K", "D", "B", "N")
-  dec <- function(v) ifelse(v == 16L, "-", lut[(v %% 16L) + 1L])
+           "K", "D", "B", "N", "-")
+  dec <- function(v) lut[v + 1L]
   out <- character(nrow(nodes))
   for (i in seq_len(k)) out[i] <- paste(dec(H[i, ]), collapse = "")
   if (nrow(nodes) > k) {

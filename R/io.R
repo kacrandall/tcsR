@@ -221,19 +221,26 @@ as_alignment <- function(x) {
 
 .encode <- function(aln, gaps = "missing", ambiguity = "missing") {
   # match() rather than name indexing: no names vector the size of the
-  # alignment (which costs gigabytes for whole genomes).
+  # alignment (which costs gigabytes for whole genomes). Rows are encoded in
+  # blocks so that temporary copies stay small.
   keys <- c(names(.iupac), tolower(names(.iupac)), "-", ".")
   vals <- c(unname(.iupac), unname(.iupac), rep(if (gaps == "fifth") 16L else 0L, 2L))
-  code <- vals[match(aln, keys)]
-  if (anyNA(code)) {
-    bad <- unique(aln[is.na(code)])
-    stop("unrecognised character(s) in alignment: ", paste(bad, collapse = " "))
+  if (ambiguity == "missing") vals[!vals %in% c(1L, 2L, 4L, 8L, 16L)] <- 0L
+  vals <- as.integer(vals)
+  out <- matrix(0L, nrow(aln), ncol(aln), dimnames = dimnames(aln))
+  step <- max(1L, floor(5e6 / max(1L, ncol(aln))))
+  for (from in seq(1L, max(1L, nrow(aln)), by = step)) {
+    rows <- from:min(nrow(aln), from + step - 1L)
+    if (!nrow(aln)) break
+    blk <- aln[rows, , drop = FALSE]
+    code <- vals[match(blk, keys)]
+    if (anyNA(code)) {
+      bad <- unique(blk[is.na(code)])
+      stop("unrecognised character(s) in alignment: ", paste(bad, collapse = " "))
+    }
+    out[rows, ] <- code
   }
-  if (ambiguity == "missing") {
-    single <- code %in% c(1L, 2L, 4L, 8L, 16L)
-    code[!single] <- 0L
-  }
-  matrix(as.integer(code), nrow = nrow(aln), dimnames = dimnames(aln))
+  out
 }
 
 .decode <- function(code) {

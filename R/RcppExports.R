@@ -13,6 +13,26 @@
     .Call(`_tcsR_bfs_dist`, adj, src, n)
 }
 
+.pack_seqs <- function(x) {
+    .Call(`_tcsR_pack_seqs`, x)
+}
+
+.diff_packed <- function(p, s, rows, nrows) {
+    .Call(`_tcsR_diff_packed`, p, s, rows, nrows)
+}
+
+.pairwise_packed <- function(p) {
+    .Call(`_tcsR_pairwise_packed`, p)
+}
+
+.site_row_summary <- function(x) {
+    .Call(`_tcsR_site_row_summary`, x)
+}
+
+.first_identical_row <- function(x) {
+    .Call(`_tcsR_first_identical_row`, x)
+}
+
 .pileup_counts <- function(bases, ref) {
     .Call(`_tcsR_pileup_counts`, bases, ref)
 }
