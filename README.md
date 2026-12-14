@@ -109,7 +109,8 @@ is tested against the error mean square, with F tests for haploid data and
 permutation tests for all data. Permutations follow the conditional,
 hierarchical procedure of Templeton et al. (1988): genotypes are permuted
 over all individuals at the top level, and a clade that tests significant
-is split into separate permutation categories for the levels below. Diploid
+is split into separate permutation categories for the levels below, after
+contrasts between adjacent subclades show which subclades differ. Diploid
 data use the nested average excesses of that paper (permutation only);
 categorical phenotypes use the nested exact contingency
 analysis (chi-square with margin-preserving permutations). It does not

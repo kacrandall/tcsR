@@ -127,6 +127,25 @@ test_that("diploid nested ANOVA uses clade genotypes", {
   expect_error(nested_anova(net, "bp", ploidy = "diploid", B = 9), "two sequences")
 })
 
+test_that("adjacent-subclade contrasts localise the effect (Templeton et al. 1988 Table 2)", {
+  f <- system.file("extdata", "A_alacalufi_16S.nex", package = "tcsR")
+  net <- tcs(read_alignment(f))
+  set.seed(5)
+  h <- net$samples$haplotype
+  net$metadata <- data.frame(sample = net$samples$sample,
+                             y = stats::rnorm(42) + 4 * (h == "H03"))
+  d <- nest_clades(net)
+  # clade 1-1 is a star around H02
+  adj <- tcsR:::.adjacent_subclades(d, 0, c("H02", "H03", "H05", "H06"), "1-1")
+  expect_equal(unname(adj), rbind(c(1L, 2L), c(1L, 3L), c(1L, 4L)))
+  r <- nested_anova(net, "y", design = d, B = 199)
+  ct <- r$contrasts[r$contrasts$clade == "1-1", ]
+  expect_equal(nrow(ct), 3)
+  expect_true(ct$p_perm[grepl("H03", ct$contrast)] <= 0.01)
+  expect_true(all(ct$p_perm[!grepl("H03", ct$contrast)] > 0.05))
+  expect_output(print(r), "Contrasts")
+})
+
 test_that("deepBreaks reports are read and mapped to alignment columns", {
   dir <- system.file("extdata", "deepbreaks", package = "tcsR")
   r <- read_deepbreaks(dir)

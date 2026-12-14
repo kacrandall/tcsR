@@ -38,7 +38,9 @@ nesting level followed by one row per nesting clade within it
 (\code{source}, \code{level}, \code{clade}, \code{df}, sums of squares and mean squares for
 quantitative phenotypes, the F or chi-square \code{statistic}, the F-test
 \code{p_F} for haploid quantitative data, and the permutation \code{p_perm}),
-plus the error row; and the \code{design}.
+plus the error row; \code{contrasts}, the adjacent-subclade contrasts of
+average excesses within significant clades (quantitative phenotypes);
+and the \code{design}.
 }
 \description{
 The cladistic analysis of phenotypic associations of Templeton,
@@ -74,10 +76,14 @@ hierarchical procedure of that paper: the top level is permuted over all
 individuals; going down, a clade whose test is significant at \code{alpha} is
 split into its subclades, and individuals are permuted only within the
 categories made so far (an individual's category is the pair of
-categories of its two haplotypes). Templeton et al. then used contrasts
-between adjacent subclades to split only the subclade that differs; here
-every subclade of a significant clade becomes its own category, which is
-slightly more conservative.
+categories of its two haplotypes). Within a significant clade, the
+effect is localised by contrasting the average excesses of adjacent
+subclades, \eqn{a_i(M) - a_j(M)}, tested by permutation (two-sided;
+Table 2 of Templeton et al. 1988). Subclades joined by non-significant
+contrasts stay in one category; the largest such group keeps the
+clade's category and the others are split off (so in their Adh example
+clade IV is split off and the rest of clade A stays together). If no
+contrast is significant, every subclade becomes its own category.
 
 \strong{Categorical phenotypes}: a nested contingency analysis. Within each
 nesting clade, the contingency chi-square of subclade by phenotype is
