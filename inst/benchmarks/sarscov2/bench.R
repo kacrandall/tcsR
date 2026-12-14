@@ -29,12 +29,12 @@ if (!inherits(net, "try-error")) {
     edges = igraph::ecount(g), connect_all = connect_all)
   print(info)
   write.csv(info, paste0(out, ".network.csv"), row.names = FALSE)
+  step("saveRDS", saveRDS(net, paste0(out, ".rds")))
   step("group_table(region)", group_table(net, "region"))
   step("plot (png)", {
     png(paste0(out, ".png"), width = 2400, height = 2400, res = 200)
     print(plot(net, color_by = "region", labels = FALSE))
     dev.off()
   })
-  step("saveRDS", saveRDS(net, paste0(out, ".rds")))
 }
 write.csv(do.call(rbind, timings), paste0(out, ".timings.csv"), row.names = FALSE)

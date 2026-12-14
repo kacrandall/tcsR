@@ -34,7 +34,8 @@
 
 \item{layout}{Layout function taking an igraph graph and returning a
 two-column matrix. The default is stress majorisation, which keeps
-one-step edges at near-equal length.}
+one-step edges at near-equal length (sparse stress with 100 pivots for
+networks of more than 3,000 nodes, to keep memory in check).}
 
 \item{palette}{Optional vector of colours for the groups (named by group
 to fix the colour of each group). By default a colour-blind-safe

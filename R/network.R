@@ -76,6 +76,7 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
   sites <- if (length(summ$sites)) summ$sites else 1L
   col <- .collapse(code, sites, summ$nmiss)
   H <- code[col$rep, , drop = FALSE]
+  rm(code)
   k <- nrow(H)
   hap_ids <- sprintf("H%0*d", nchar(k), seq_len(k))
   if (is.null(weights)) {
@@ -99,7 +100,6 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
   D <- if (k > 1L) .pairwise_packed(.pack_seqs(Hv)) else matrix(0L, 1L, 1L)
   net <- .build_network(Hv, D, lim, connect_all)
   node_seqs <- .node_sequences(H, net$nodes, sites, net$origin)
-  rm(code)
 
   # Population table (haplotype x group counts).
   pop_table <- NULL
@@ -168,10 +168,13 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
   k <- nrow(H)
   L <- ncol(H)
   cap <- max(16L, 4L * k)
-  nodes <- matrix(0L, cap, L)
-  nodes[seq_len(k), ] <- H
+  # Node states fit in a byte (masks 0-16); raw storage keeps the node table
+  # a quarter the size of an integer one, which matters for whole genomes.
+  nodes <- matrix(as.raw(0L), cap, L)
+  nodes[seq_len(k), ] <- as.raw(H)
+  row_of <- function(i) as.integer(nodes[i, ])
   # Bit-packed copy of `nodes` (see .pack_seqs) for fast distances.
-  P <- .pack_seqs(nodes)
+  P <- .pack_seqs(rbind(H, matrix(0L, cap - k, L)))
   n <- k
   adj <- vector("list", cap)
   for (i in seq_len(cap)) adj[[i]] <- integer(0)
@@ -201,7 +204,17 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
   # Counts of each state per site among sampled haplotypes, used to order
   # the changes along a long connection (move towards common states first,
   # which recovers shared missing ancestors).
-  site_support <- function(s, state) sum(bitwAnd(H[, s], state) != 0L)
+  # Counts are cached per site and state, since long connections ask for the
+  # same columns again and again.
+  support_cache <- matrix(NA_real_, 31L, L)
+  site_support <- function(s, state) {
+    v <- support_cache[state, s]
+    if (is.na(v)) {
+      v <- sum(bitwAnd(H[, s], state) != 0L)
+      support_cache[state, s] <<- v
+    }
+    v
+  }
 
   add_edge <- function(u, v, level, beyond) {
     adj[[u]] <<- c(adj[[u]], v)
@@ -214,13 +227,13 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
     hit <- find_key(key)
     if (!is.null(hit)) return(hit)
     if (n == nrow(nodes)) {
-      nodes <<- rbind(nodes, matrix(0L, nrow(nodes), L))
+      nodes <<- rbind(nodes, matrix(as.raw(0L), nrow(nodes), L))
       P <<- rbind(P, matrix(0L, nrow(P), ncol(P)))
       adj <<- c(adj, rep(list(integer(0)), length(adj)))
       origin <<- c(origin, integer(length(origin)))
     }
     n <<- n + 1L
-    nodes[n, ] <<- s
+    nodes[n, ] <<- as.raw(s)
     P[n, ] <<- .pack_seqs(matrix(s, 1L))
     origin[n] <<- from
     store_key(key, n)
@@ -251,7 +264,7 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
       }
     }
     v <- best[1]; w <- best[2]
-    sv <- nodes[v, ]; sw <- nodes[w, ]
+    sv <- row_of(v); sw <- row_of(w)
     diff_sites <- which(sv != 0L & sw != 0L & bitwAnd(sv, sw) == 0L)
     if (length(diff_sites) > 1L) {
       support <- vapply(diff_sites, function(s) site_support(s, sw[s]),
@@ -321,15 +334,18 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
   out <- character(nrow(nodes))
   for (i in seq_len(k)) out[i] <- paste(dec(H[i, ]), collapse = "")
   if (nrow(nodes) > k) {
-    full <- vector("list", nrow(nodes))
+    # An intermediate differs from the sampled haplotype at the root of its
+    # `origin` chain only at variable sites, which `nodes` holds in full.
+    root <- origin
+    for (i in (k + 1L):nrow(nodes)) {
+      r <- origin[i]
+      while (r > k) r <- origin[r]
+      root[i] <- r
+    }
     full_of <- function(i) {
-      if (i <= k) return(H[i, ])
-      if (is.null(full[[i]])) {
-        s <- full_of(origin[i])
-        s[sites] <- nodes[i, ]
-        full[[i]] <<- s
-      }
-      full[[i]]
+      s <- H[root[i], ]
+      s[sites] <- as.integer(nodes[i, ])
+      s
     }
     for (i in (k + 1L):nrow(nodes)) out[i] <- paste(dec(full_of(i)), collapse = "")
   }
