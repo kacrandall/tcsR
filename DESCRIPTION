@@ -1,7 +1,7 @@
 Package: tcsR
 Type: Package
 Title: Statistical Parsimony Haplotype Networks (TCS) with Modern Extensions
-Version: 0.0.0.9007
+Version: 0.0.0.9008
 Authors@R: c(
     person("Keith A.", "Crandall", role = c("aut", "cre"),
            email = "maintainer@example.org"))

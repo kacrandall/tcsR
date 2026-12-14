@@ -61,15 +61,71 @@ test_that("nested clade design nests a star into tip clades and then one clade",
   expect_equal(nrow(l1), 3)
 })
 
-test_that("nested clade analysis on A. alacalufi", {
+test_that("nested ANOVA on the cladogram matches lm() and finds the effect", {
   net <- alac_net()
   d <- nest_clades(net)
   expect_equal(d$levels, 3)
-  res <- nca_test(net, "location", design = d, B = 199)
-  expect_true(nrow(res) >= 3)
-  expect_true(res$p_value[res$clade == "3-1"] <= 0.05)
-  rq <- nca_test(net, "trait", design = d, B = 199)
-  expect_equal(attr(rq, "test"), "ANOVA F (permutation)")
+  res <- nested_anova(net, "trait", design = d, B = 199)
+  expect_s3_class(res, "nested_anova")
+  lab <- tcsR:::.clade_labels(d, net$samples$haplotype)
+  y <- net$metadata$trait[match(net$samples$sample, net$metadata$sample)]
+  df <- data.frame(y = y, h = factor(lab[, 1]), c1 = factor(lab[, 2]),
+                   c2 = factor(lab[, 3]))
+  ref <- stats::anova(stats::lm(y ~ c2 + c2:c1 + c2:c1:h, df))
+  tab <- res$table
+  expect_equal(tab$SS, unname(ref[["Sum Sq"]][c(3, 2, 1, 4)]), tolerance = 1e-8)
+  expect_equal(tab$statistic[1:3], unname(ref[["F value"]][c(3, 2, 1)]),
+               tolerance = 1e-8)
+  expect_equal(tab$p_F[1:3], unname(ref[["Pr(>F)"]][c(3, 2, 1)]), tolerance = 1e-8)
+  expect_true(all(tab$p_perm[2:3] <= 0.01))
+  expect_true(tab$p_perm[1] > 0.05)
+  expect_true(any(res$clades$clade == "2-2" & res$clades$p_value <= 0.05))
+
+  cat_res <- nested_anova(net, "location", design = d, B = 99)
+  expect_equal(cat_res$test, "nested contingency chi-square")
+  expect_null(cat_res$table$SS)
+})
+
+test_that("diploid nested ANOVA uses clade genotypes", {
+  f <- system.file("extdata", "A_alacalufi_16S.nex", package = "tcsR")
+  a <- read_alignment(f)
+  set.seed(2)
+  ind <- rep(paste0("I", 1:21), each = 2)[sample(42)]
+  net <- tcs(a)
+  net$samples$sample <- ind[match(net$samples$sequence, rownames(a))]
+  dose <- tapply(net$samples$haplotype %in% c("H07", "H08", "H09", "H10", "H11"),
+                 net$samples$sample, sum)
+  net$metadata <- data.frame(sample = names(dose), bp = 3 * dose + stats::rnorm(21, sd = 0.3))
+  res <- nested_anova(net, "bp", ploidy = "diploid", B = 199)
+  expect_equal(res$n, 21)
+  expect_null(res$table$p_F)
+  top <- res$table[grepl("total", res$table$effect), ]
+  expect_true(top$p_perm <= 0.01)
+  net$samples$sample[1] <- "lonely"
+  expect_error(nested_anova(net, "bp", ploidy = "diploid", B = 9), "two sequences")
+})
+
+test_that("deepBreaks reports are read and mapped to alignment columns", {
+  dir <- system.file("extdata", "deepbreaks", package = "tcsR")
+  r <- read_deepbreaks(dir)
+  expect_s3_class(r, "deepbreaks_result")
+  expect_true(all(c("site", "importance") %in% names(r$sites)))
+  expect_equal(r$features$group[1], "G1")
+  expect_false(is.unsorted(rev(r$features$importance)))
+  r2 <- read_deepbreaks(dir, sites = 1000L + seq_len(2000))
+  expect_equal(r2$sites$site, r$sites$site + 1000L)
+  expect_output(print(r), "collinear")
+})
+
+test_that("deepbreaks_test runs end to end when deepBreaks is installed", {
+  exe <- getOption("tcsR.deepbreaks", Sys.which("deepBreaks"))
+  skip_if(!nzchar(exe), "deepBreaks not installed")
+  skip_on_cran()
+  net <- alac_net()
+  r <- deepbreaks_test(net, "location", cv = 3,
+                       out_dir = file.path(tempdir(), "dbtest"))
+  expect_s3_class(r, "deepbreaks_result")
+  expect_true(all(r$sites$site <= ncol(net$alignment)))
 })
 
 test_that("omeClust output is parsed and NMI behaves", {

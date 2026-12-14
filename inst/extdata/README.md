@@ -14,3 +14,7 @@
   Source: PNAS (2002), doi:10.1073/pnas.222522599.
 * `omeclust/clusters_HIV_LA.txt`: omeClust output for the HIV-1 env data
   (`omeclust_test(net, by = "group")`), used to test the parser.
+* `deepbreaks/`: deepBreaks 1.1.2 report tables for the HIV-1 env data,
+  classifying patient, victim and LA control sequences (3-fold
+  cross-validation), used to test the reader. Positions are numbered as
+  deepBreaks numbers them, after dropping columns with more than 70% gaps.

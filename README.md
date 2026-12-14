@@ -14,9 +14,11 @@ Crandall 2000). It is being built in four steps:
    with CliqueSNV, PredictHaplo or ShoRAH (chosen automatically from
    diversity), and haplotype frequencies that feed straight into `tcs()`.
 3. **Statistics and hypothesis tests**: diversity and neutrality statistics,
-   Hardy-Weinberg, AMOVA/F_ST/Snn, mismatch distributions; nested clade
-   analysis, omeClust communities, and tree scanning, all with permutation
-   tests and sample metadata.
+   Hardy-Weinberg, AMOVA/F_ST/Snn, mismatch distributions; and four
+   genotype-phenotype association tests driven by sample metadata: the
+   nested analysis of variance on the cladogram (Templeton et al. 1987,
+   Templeton & Sing 1993), omeClust communities, tree scanning and
+   deepBreaks.
 4. Shiny app, vignettes and release to CRAN or Bioconductor.
 
 ## Install
@@ -89,17 +91,29 @@ pairwise_fst(net, by = "location")            # Hudson F_ST and Phi_ST
 snn_test(net, by = "location")
 plot(mismatch_distribution(net))
 
-# 4. Hypothesis tests --------------------------------------------------------
-nca_test(net, "location")                 # Option 1: nested clade analysis
-omeclust_test(net, by = "location")       # Option 2: omeClust communities
+# 4. Genotype-phenotype association -----------------------------------------
+nest_clades(net)                          # the nesting design
+nested_anova(net, "phenotype")            # Option 1: nested ANOVA on the cladogram
+nested_anova(net, "phenotype", ploidy = "diploid")
+omeclust_test(net, by = "phenotype")      # Option 2: omeClust communities
 tree_scan(net, "phenotype", rounds = 2)   # Option 3: TreeScan
+deepbreaks_test(net, "phenotype")         # Option 4: deepBreaks (machine learning)
 ```
+
+Option 1 is the original cladistic analysis of phenotypic associations: the
+nested clade design is used as a nested analysis of variance (haplotypes in
+1-step clades, 1-step clades in 2-step clades, up to the total cladogram),
+with F tests for haploid data and permutation tests for all data, including
+diploid genotypes and categorical phenotypes. It does not include the
+geographic distance analysis (Dc/Dn) of Templeton, Routman & Phillips (1995).
 
 The metadata file has one row per sample: the first column is the sample
 id (the sequence label for aligned data, the sample name for NGS data), the
 other columns are anything you want to colour by or test (location, date,
-host, phenotype, `individual` for diploids). omeClust is a Python tool:
-`pip install omeClust`.
+host, phenotype, `individual` for diploids). omeClust and deepBreaks are
+Python tools: `pip install omeClust` and
+`pip install deepBreaks "pandas<2.3" "scikit-learn<1.6"` (deepBreaks 1.1.2
+fails with current pandas and scikit-learn).
 
 ## From NGS reads to a network
 
@@ -201,4 +215,17 @@ with intermediates and is 5-140 times faster than `haplotypes::parsimnet`.
   estimate gene genealogies. *Molecular Ecology* 9:1657-1659.
 * Castelloe J, Templeton AR (1994) Root probabilities for intraspecific gene
   trees under neutral coalescent theory. *Mol Phylogenet Evol* 3:102-113.
+* Templeton AR, Boerwinkle E, Sing CF (1987) A cladistic analysis of
+  phenotypic associations with haplotypes inferred from restriction
+  endonuclease mapping. I. Basic theory and an analysis of alcohol
+  dehydrogenase activity in Drosophila. *Genetics* 117:343-351.
+* Templeton AR, Sing CF (1993) A cladistic analysis of phenotypic
+  associations with haplotypes inferred from restriction endonuclease
+  mapping. IV. Nested analyses with cladogram uncertainty and
+  recombination. *Genetics* 134:659-669.
 * Templeton AR et al. (2005) Tree scanning. *Genetics* 169:441-453.
+* Rahnavard A et al. (2021) Omics community detection using
+  multi-resolution clustering. *Bioinformatics* 37:3588-3594.
+* Baghbanzadeh M et al. (2025) deepBreaks: a machine learning tool for
+  identifying and prioritizing genotype-phenotype associations.
+  *Scientific Reports*. doi:10.1038/s41598-025-25580-6
