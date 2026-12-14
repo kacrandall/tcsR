@@ -70,7 +70,10 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
     aln <- as_alignment(x)
   }
   code <- .encode(aln, gaps = gaps, ambiguity = ambiguity)
-  col <- .collapse(code)
+  # Only columns with more than one state can separate haplotypes. Working on
+  # those alone gives the same network and makes whole genomes feasible.
+  sites <- .variable_sites(code)
+  col <- .collapse(code, sites)
   H <- code[col$rep, , drop = FALSE]
   k <- nrow(H)
   hap_ids <- sprintf("H%0*d", nchar(k), seq_len(k))
@@ -91,8 +94,11 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
   plim <- parsimony_limit(ncol(aln), prob = prob)
   lim <- if (is.null(limit)) plim$limit else as.integer(limit)
 
-  D <- if (k > 1L) .pairwise_diff(H) else matrix(0L, 1L, 1L)
-  net <- .build_network(H, D, lim, connect_all)
+  Hv <- H[, sites, drop = FALSE]
+  D <- if (k > 1L) .pairwise_diff(Hv) else matrix(0L, 1L, 1L)
+  net <- .build_network(Hv, D, lim, connect_all)
+  node_seqs <- .node_sequences(H, net$nodes, sites, net$origin)
+  rm(code)
 
   # Population table (haplotype x group counts).
   pop_table <- NULL
@@ -139,9 +145,7 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
   structure(list(
     graph = g,
     haplotypes = haplotypes,
-    sequences = stats::setNames(
-      apply(.decode(net$nodes), 1L, paste, collapse = ""),
-      igraph::V(g)$name),
+    sequences = stats::setNames(node_seqs, igraph::V(g)$name),
     assignment = stats::setNames(hap_ids[col$membership], rownames(aln)),
     distances = stats::setNames(D, NULL),
     limit = lim,
@@ -168,8 +172,27 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
   n <- k
   adj <- vector("list", cap)
   for (i in seq_len(cap)) adj[[i]] <- integer(0)
+  # Look up nodes by sequence. Keys list the sites that differ from the first
+  # haplotype, so they stay short for long alignments; R limits environment
+  # names to 10,000 bytes, so long keys are bucketed under a prefix.
   keys <- new.env(hash = TRUE, size = cap)
-  for (i in seq_len(k)) assign(paste(H[i, ], collapse = "."), i, envir = keys)
+  base <- H[1L, ]
+  node_key <- function(s) {
+    d <- which(s != base)
+    paste0(paste(d, collapse = ","), ":", paste(s[d], collapse = ","))
+  }
+  find_key <- function(key) {
+    b <- get0(substr(key, 1L, 5000L), envir = keys, inherits = FALSE)
+    if (is.null(b)) return(NULL)
+    hit <- b[key]
+    if (is.na(hit)) NULL else unname(hit)
+  }
+  store_key <- function(key, i) {
+    pre <- substr(key, 1L, 5000L)
+    b <- get0(pre, envir = keys, inherits = FALSE)
+    assign(pre, c(b, stats::setNames(i, key)), envir = keys)
+  }
+  for (i in seq_len(k)) store_key(node_key(H[i, ]), i)
   edges <- list()
 
   # Counts of each state per site among sampled haplotypes, used to order
@@ -182,17 +205,20 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
     adj[[v]] <<- c(adj[[v]], u)
     edges[[length(edges) + 1L]] <<- c(u, v, level, beyond)
   }
-  add_node <- function(s) {
-    key <- paste(s, collapse = ".")
-    hit <- get0(key, envir = keys, inherits = FALSE)
+  origin <- integer(cap)   # node an intermediate was copied from
+  add_node <- function(s, from) {
+    key <- node_key(s)
+    hit <- find_key(key)
     if (!is.null(hit)) return(hit)
     if (n == nrow(nodes)) {
       nodes <<- rbind(nodes, matrix(0L, nrow(nodes), L))
       adj <<- c(adj, rep(list(integer(0)), length(adj)))
+      origin <<- c(origin, integer(length(origin)))
     }
     n <<- n + 1L
     nodes[n, ] <<- s
-    assign(key, n, envir = keys)
+    origin[n] <<- from
+    store_key(key, n)
     n
   }
 
@@ -231,7 +257,7 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
     s <- sv
     for (site in diff_sites[-length(diff_sites)]) {
       s[site] <- sw[site]
-      nxt <- add_node(s)
+      nxt <- add_node(s, v)
       if (!(nxt %in% adj[[cur]])) add_edge(cur, nxt, delta, beyond)
       cur <- nxt
     }
@@ -240,7 +266,8 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
   }
 
   if (k < 2L) return(list(nodes = nodes[seq_len(n), , drop = FALSE],
-                          edges = matrix(integer(0), 0, 4), n_sampled = k))
+                          edges = matrix(integer(0), 0, 4), n_sampled = k,
+                          origin = origin[seq_len(n)]))
 
   # Union-find over sampled haplotypes (Bandelt-style level-wise joining).
   parent <- seq_len(k)
@@ -274,5 +301,32 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
   }
 
   list(nodes = nodes[seq_len(n), , drop = FALSE],
-       edges = do.call(rbind, edges), n_sampled = k)
+       edges = do.call(rbind, edges), n_sampled = k,
+       origin = origin[seq_len(n)])
+}
+
+# Full-length sequence of every node: sampled haplotypes as observed, and
+# intermediates as the node they were copied from (see `origin`) with the
+# connection's changes at the variable sites.
+.node_sequences <- function(H, nodes, sites, origin) {
+  k <- nrow(H)
+  lut <- c("N", "A", "C", "M", "G", "R", "S", "V", "T", "W", "Y", "H",
+           "K", "D", "B", "N")
+  dec <- function(v) ifelse(v == 16L, "-", lut[(v %% 16L) + 1L])
+  out <- character(nrow(nodes))
+  for (i in seq_len(k)) out[i] <- paste(dec(H[i, ]), collapse = "")
+  if (nrow(nodes) > k) {
+    full <- vector("list", nrow(nodes))
+    full_of <- function(i) {
+      if (i <= k) return(H[i, ])
+      if (is.null(full[[i]])) {
+        s <- full_of(origin[i])
+        s[sites] <- nodes[i, ]
+        full[[i]] <<- s
+      }
+      full[[i]]
+    }
+    for (i in (k + 1L):nrow(nodes)) out[i] <- paste(dec(full_of(i)), collapse = "")
+  }
+  out
 }

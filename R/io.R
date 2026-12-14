@@ -220,8 +220,11 @@ as_alignment <- function(x) {
             B = 14L, D = 13L, H = 11L, V = 7L, N = 0L, "?" = 0L)
 
 .encode <- function(aln, gaps = "missing", ambiguity = "missing") {
-  code <- unname(.iupac[aln])
-  code[aln == "-" | aln == "."] <- if (gaps == "fifth") 16L else 0L
+  # match() rather than name indexing: no names vector the size of the
+  # alignment (which costs gigabytes for whole genomes).
+  keys <- c(names(.iupac), tolower(names(.iupac)), "-", ".")
+  vals <- c(unname(.iupac), unname(.iupac), rep(if (gaps == "fifth") 16L else 0L, 2L))
+  code <- vals[match(aln, keys)]
   if (anyNA(code)) {
     bad <- unique(aln[is.na(code)])
     stop("unrecognised character(s) in alignment: ", paste(bad, collapse = " "))

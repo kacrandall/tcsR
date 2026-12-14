@@ -1,3 +1,15 @@
+# tcsR (development)
+
+* `tcs()` now handles whole-genome alignments. It failed on alignments longer
+  than about 5,000 sites ("variable names are limited to 10000 bytes"), and
+  compared haplotypes over every site. Haplotype collapsing, distances and
+  network building now use only the sites with more than one state; the
+  networks are identical to before on every test and validation data set.
+  415 SARS-CoV-2 genomes (29,903 sites) now take 4.5 seconds.
+* `inst/benchmarks/sarscov2/`: scripts that choose genomes with full
+  metadata from Nextstrain open data, spread over region and month, align
+  them to the reference with minimap2, and time `tcs()` on them.
+
 # tcsR 0.1.3
 
 * `nested_anova()` adds Bonferroni-adjusted p values: `p_bonferroni`
