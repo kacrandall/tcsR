@@ -111,7 +111,18 @@ test_that("diploid nested ANOVA uses clade genotypes", {
   expect_null(res$table$p_F)
   top <- res$table[res$table$source == "2-step clades", ]
   expect_true(top$p_perm <= 0.01)
-  expect_equal(sum(res$table$df[is.na(res$table$clade)]), 41)  # 42 copies - 1
+  expect_equal(sum(res$table$df[is.na(res$table$clade)]), 11)  # 12 haplotypes - 1
+  expect_equal(res$test, "nested permutational analysis of average excesses")
+  # eq. 4 of Templeton et al. (1988): S(M) = sum_i p_i a_i^2 within clade M
+  y <- net$metadata$bp[match(net$samples$sample, net$metadata$sample)]
+  lab <- tcsR:::.clade_labels(nest_clades(net), net$samples$haplotype)
+  i <- lab[, 3] == "2-2"
+  m <- tapply(y[i], lab[i, 2], mean); p <- table(lab[i, 2]) / sum(i)
+  S22 <- sum(p * (m - mean(y[i]))^2)
+  expect_equal(res$table$statistic[which(res$table$clade == "2-2")], unname(S22))
+  # the top-level split makes the lower levels permute within categories
+  expect_equal(res$table$permuted_within[1], "all individuals")
+  expect_match(res$table$permuted_within[2], "categories")
   net$samples$sample[1] <- "lonely"
   expect_error(nested_anova(net, "bp", ploidy = "diploid", B = 9), "two sequences")
 })

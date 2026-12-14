@@ -154,17 +154,27 @@ print.nested_design <- function(x, ...) {
 #' sequence is an observation): a nested analysis of variance, laid out as
 #' Table 1 of Templeton and Sing (1993). Every level and every within-clade
 #' row is tested with F = its mean square over the error mean square (among
-#' observations within haplotypes), with the F distribution, and also by
-#' permutation.
+#' observations within haplotypes), with the F distribution (the NANOVA
+#' of Templeton et al. 1987), and also by the conditional permutation
+#' procedure described for diploid data.
 #'
 #' **Quantitative phenotypes, diploid data** (each sample carries two
-#' sequences): each haplotype copy carries the phenotype of its individual,
-#' so a clade's deviation from its nesting clade is its average excess, and
-#' the same sums of squares are computed on the copies. Copies in one
-#' individual are not independent, so significance is by permutation only
-#' (Templeton and Sing 1993): phenotypes are permuted among individuals,
-#' both copies moving together, within individuals of the same clade
-#' genotype one level up.
+#' sequences): the nested permutational analysis of average excesses of
+#' Templeton et al. (1988). The average excess of a clade is the mean
+#' phenotype of the bearers of its haplotypes, counted once per copy, minus
+#' the mean of the clade it is nested in. The statistic for clade M is
+#' \eqn{S_c(M) = \sum_i p_i a_i^2}{S_c(M) = sum p_i a_i^2} over its subclades
+#' i (equation 4), and the level statistic is the frequency-weighted sum of
+#' these (equation 6). Whole genotypes (the haplotype counts of an
+#' individual) are permuted over the phenotypes with the conditional,
+#' hierarchical procedure of that paper: the top level is permuted over all
+#' individuals; going down, a clade whose test is significant at `alpha` is
+#' split into its subclades, and individuals are permuted only within the
+#' categories made so far (an individual's category is the pair of
+#' categories of its two haplotypes). Templeton et al. then used contrasts
+#' between adjacent subclades to split only the subclade that differs; here
+#' every subclade of a significant clade becomes its own category, which is
+#' slightly more conservative.
 #'
 #' **Categorical phenotypes**: a nested contingency analysis. Within each
 #' nesting clade, the contingency chi-square of subclade by phenotype is
@@ -172,8 +182,8 @@ print.nested_design <- function(x, ...) {
 #' 1989), as in Templeton and Sing (1993). The level rows sum the
 #' chi-squares of their nesting clades.
 #'
-#' In all permutation tests phenotypes are shuffled within the clades of the
-#' next level up, so each level is tested given the structure above it.
+#' Categorical tests shuffle phenotypes within each nesting clade;
+#' quantitative tests use the conditional procedure above.
 #'
 #' Sequences whose haplotype is ambiguous are merged into one haplotype by
 #' [tcs()] only when compatible with exactly one; others form their own
@@ -186,6 +196,8 @@ print.nested_design <- function(x, ...) {
 #' @param ploidy `"haploid"` (each sequence is an observation) or
 #'   `"diploid"` (each sample has two sequences).
 #' @param B Number of permutations (Templeton and Sing used 1,000).
+#' @param alpha Significance level that decides, in the diploid analysis,
+#'   which clades become separate permutation categories at lower levels.
 #' @param seed Random seed.
 #' @return An object of class `nested_anova` whose `table` has one row per
 #'   nesting level followed by one row per nesting clade within it
@@ -194,11 +206,13 @@ print.nested_design <- function(x, ...) {
 #'   `p_F` for haploid quantitative data, and the permutation `p_perm`),
 #'   plus the error row; and the `design`.
 #' @references Templeton AR, Boerwinkle E, Sing CF (1987) Genetics
-#'   117:343-351. Templeton AR, Sing CF (1993) Genetics 134:659-669.
-#'   Roff DA, Bentzen P (1989) Mol Biol Evol 6:539-545.
+#'   117:343-351. Templeton AR, Sing CF, Kessling AM, Humphries SE (1988)
+#'   Genetics 120:1145-1154. Templeton AR, Sing CF (1993) Genetics
+#'   134:659-669. Roff DA, Bentzen P (1989) Mol Biol Evol 6:539-545.
 #' @export
 nested_anova <- function(net, phenotype, design = NULL,
-                         ploidy = c("haploid", "diploid"), B = 999, seed = 1) {
+                         ploidy = c("haploid", "diploid"), B = 999,
+                         alpha = 0.05, seed = 1) {
   ploidy <- match.arg(ploidy)
   if (is.null(design)) design <- nest_clades(net)
   set.seed(seed)
@@ -241,6 +255,15 @@ nested_anova <- function(net, phenotype, design = NULL,
   df_e <- n - ng[1]
   haploid_F <- numeric_y && ploidy == "haploid" && df_e > 0
   mse <- function(y) (sum(y^2) - .ss_sum(y, g[[1]])) / df_e
+
+  if (numeric_y && ploidy == "diploid") {
+    tab <- .nested_average_excess(y_ind, ind, g, short, L, B, alpha)
+    return(structure(list(table = tab, design = design, phenotype = phenotype,
+                          ploidy = ploidy,
+                          test = "nested permutational analysis of average excesses",
+                          n = length(y_ind), B = B),
+                     class = "nested_anova"))
+  }
 
   rows <- list()
   for (k in rev(seq_len(L))) {                # top level first, as Table 1
@@ -317,6 +340,14 @@ nested_anova <- function(net, phenotype, design = NULL,
                                  df = df_e, SS = sse, MS = sse / df_e,
                                  statistic = NA, p_F = NA, p_perm = NA))
   }
+  if (numeric_y && nrow(tab)) {
+    # permutation p-values by the conditional, hierarchical procedure of
+    # Templeton et al. (1988), as for diploid data
+    ae <- .nested_average_excess(y_ind, ind, g, short, L, B, alpha)
+    j <- match(tab$source, ae$source)
+    tab$p_perm <- ae$p_perm[j]
+    tab$permuted_within <- ifelse(is.na(j), "", ae$permuted_within[j])
+  }
   if (!numeric_y) tab$SS <- tab$MS <- NULL
   if (nrow(tab) && all(is.na(tab$p_F))) tab$p_F <- NULL
   rownames(tab) <- NULL
@@ -337,7 +368,8 @@ print.nested_anova <- function(x, digits = 4, ...) {
   num <- vapply(t, is.numeric, TRUE)
   t[num] <- lapply(t[num], function(v)
     ifelse(is.na(v), "", as.character(signif(v, digits))))
-  names(t)[names(t) == "statistic"] <- if ("SS" %in% names(t)) "F" else "chi_square"
+  names(t)[names(t) == "statistic"] <- if ("SS" %in% names(t)) "F" else
+    if (grepl("average excess", x$test)) "S" else "chi_square"
   print(t, row.names = FALSE, na.print = "", right = FALSE)
   invisible(x)
 }
@@ -363,6 +395,65 @@ print.nested_anova <- function(x, digits = 4, ...) {
 }
 
 .ss_between <- function(y, g) .ss_sum(y, g) - sum(y)^2 / length(y)
+
+# Templeton et al. (1988): nested average excesses with the conditional,
+# hierarchical permutation procedure. Copies carry their individual's
+# phenotype; individuals (both copies) are permuted within categories.
+.nested_average_excess <- function(y_ind, ind, g, short, L, B, alpha) {
+  n <- length(ind)
+  cat_copy <- rep("all", n)                  # permutation categories
+  rows <- list()
+  for (k in rev(seq_len(L))) {
+    up <- if (k == L) rep(1L, n) else g[[k + 1]]
+    df <- length(unique(g[[k]])) - length(unique(up))
+    if (df < 1) next
+    lev <- k - 1L
+    parents <- unique(up)
+    sub_n <- vapply(parents, function(p) length(unique(g[[k]][up == p])), 0L)
+    parents <- parents[sub_n >= 2]
+    pname <- if (k == L) rep("total", length(parents)) else
+      vapply(parents, function(p) short[which(up == p)[1], k + 1], "")
+    o <- order(.natural_key(pname))
+    parents <- parents[o]; pname <- pname[o]
+    strata <- vapply(split(cat_copy, ind), function(v) paste(sort(v), collapse = "/"), "")
+    stats_of <- function(y_i) {
+      y <- y_i[ind]
+      per <- vapply(parents, function(p) {
+        i <- up == p
+        .ss_between(y[i], g[[k]][i]) / sum(i)        # eq. 4
+      }, 0)
+      lvl <- (.ss_sum(y, g[[k]]) - .ss_sum(y, up)) / n  # eq. 6
+      c(lvl, per)
+    }
+    obs <- stats_of(y_ind)
+    perm <- matrix(vapply(seq_len(B), function(b)
+      stats_of(.shuffle_within(y_ind, strata)), numeric(length(obs))),
+      nrow = length(obs))
+    p_perm <- (rowSums(perm >= obs - 1e-12) + 1) / (B + 1)
+    ncat <- length(unique(strata))
+    single <- length(parents) == 1 && sum(sub_n >= 2) == 1 && max(sub_n) - 1 == df
+    src <- if (lev == 0) "0-step clades" else sprintf("%d-step clades", lev)
+    keep <- if (single) 1 else seq_along(obs)
+    rows[[length(rows) + 1L]] <- data.frame(
+      source = c(src, if (!single && length(parents)) paste("  within", pname)),
+      level = lev, clade = c(NA, if (!single && length(parents)) pname),
+      df = c(df, vapply(parents, function(p)
+        length(unique(g[[k]][up == p])) - 1, 0))[keep],
+      statistic = obs[keep], p_perm = p_perm[keep],
+      permuted_within = c(if (ncat == 1) "all individuals" else
+        sprintf("%d categories", ncat), rep("", length(keep) - 1)),
+      stringsAsFactors = FALSE)
+    # significant clades split into their subclades for the levels below
+    sig <- parents[p_perm[-1] <= alpha]
+    for (p in sig) {
+      i <- up == p
+      cat_copy[i] <- paste(cat_copy[i], g[[k]][i], sep = ":")
+    }
+  }
+  tab <- if (length(rows)) do.call(rbind, rows) else data.frame()
+  rownames(tab) <- NULL
+  tab
+}
 
 # sort key for clade names such as "1-2", "1-10"
 .natural_key <- function(x) {

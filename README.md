@@ -106,9 +106,12 @@ clade design is used as a nested analysis of variance (haplotypes in 1-step
 clades, 1-step clades in 2-step clades, up to the total cladogram), laid out
 like Table 1 of Templeton & Sing (1993): each level and each "within" clade
 is tested against the error mean square, with F tests for haploid data and
-permutation tests for all data. Diploid data use average excesses
-(each haplotype copy carries its individual's phenotype) with permutation of
-individuals; categorical phenotypes use the nested exact contingency
+permutation tests for all data. Permutations follow the conditional,
+hierarchical procedure of Templeton et al. (1988): genotypes are permuted
+over all individuals at the top level, and a clade that tests significant
+is split into separate permutation categories for the levels below. Diploid
+data use the nested average excesses of that paper (permutation only);
+categorical phenotypes use the nested exact contingency
 analysis (chi-square with margin-preserving permutations). It does not
 include the geographic distance analysis (Dc/Dn) of Templeton, Routman & Phillips (1995).
 
@@ -224,6 +227,10 @@ with intermediates and is 5-140 times faster than `haplotypes::parsimnet`.
   phenotypic associations with haplotypes inferred from restriction
   endonuclease mapping. I. Basic theory and an analysis of alcohol
   dehydrogenase activity in Drosophila. *Genetics* 117:343-351.
+* Templeton AR, Sing CF, Kessling AM, Humphries SE (1988) A cladistic
+  analysis of phenotype associations with haplotypes inferred from
+  restriction endonuclease mapping. II. The analysis of natural
+  populations. *Genetics* 120:1145-1154.
 * Templeton AR, Sing CF (1993) A cladistic analysis of phenotypic
   associations with haplotypes inferred from restriction endonuclease
   mapping. IV. Nested analyses with cladogram uncertainty and

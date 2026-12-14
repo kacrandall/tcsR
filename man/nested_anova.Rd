@@ -10,6 +10,7 @@ nested_anova(
   design = NULL,
   ploidy = c("haploid", "diploid"),
   B = 999,
+  alpha = 0.05,
   seed = 1
 )
 }
@@ -25,6 +26,9 @@ categorical).}
 \code{"diploid"} (each sample has two sequences).}
 
 \item{B}{Number of permutations (Templeton and Sing used 1,000).}
+
+\item{alpha}{Significance level that decides, in the diploid analysis,
+which clades become separate permutation categories at lower levels.}
 
 \item{seed}{Random seed.}
 }
@@ -53,17 +57,27 @@ Templeton, Routman and Phillips (1995) is not part of this test.
 sequence is an observation): a nested analysis of variance, laid out as
 Table 1 of Templeton and Sing (1993). Every level and every within-clade
 row is tested with F = its mean square over the error mean square (among
-observations within haplotypes), with the F distribution, and also by
-permutation.
+observations within haplotypes), with the F distribution (the NANOVA
+of Templeton et al. 1987), and also by the conditional permutation
+procedure described for diploid data.
 
 \strong{Quantitative phenotypes, diploid data} (each sample carries two
-sequences): each haplotype copy carries the phenotype of its individual,
-so a clade's deviation from its nesting clade is its average excess, and
-the same sums of squares are computed on the copies. Copies in one
-individual are not independent, so significance is by permutation only
-(Templeton and Sing 1993): phenotypes are permuted among individuals,
-both copies moving together, within individuals of the same clade
-genotype one level up.
+sequences): the nested permutational analysis of average excesses of
+Templeton et al. (1988). The average excess of a clade is the mean
+phenotype of the bearers of its haplotypes, counted once per copy, minus
+the mean of the clade it is nested in. The statistic for clade M is
+\eqn{S_c(M) = \sum_i p_i a_i^2}{S_c(M) = sum p_i a_i^2} over its subclades
+i (equation 4), and the level statistic is the frequency-weighted sum of
+these (equation 6). Whole genotypes (the haplotype counts of an
+individual) are permuted over the phenotypes with the conditional,
+hierarchical procedure of that paper: the top level is permuted over all
+individuals; going down, a clade whose test is significant at \code{alpha} is
+split into its subclades, and individuals are permuted only within the
+categories made so far (an individual's category is the pair of
+categories of its two haplotypes). Templeton et al. then used contrasts
+between adjacent subclades to split only the subclade that differs; here
+every subclade of a significant clade becomes its own category, which is
+slightly more conservative.
 
 \strong{Categorical phenotypes}: a nested contingency analysis. Within each
 nesting clade, the contingency chi-square of subclade by phenotype is
@@ -71,8 +85,8 @@ tested exactly, by permutations that keep both margins (Roff and Bentzen
 1989), as in Templeton and Sing (1993). The level rows sum the
 chi-squares of their nesting clades.
 
-In all permutation tests phenotypes are shuffled within the clades of the
-next level up, so each level is tested given the structure above it.
+Categorical tests shuffle phenotypes within each nesting clade;
+quantitative tests use the conditional procedure above.
 
 Sequences whose haplotype is ambiguous are merged into one haplotype by
 \code{\link[=tcs]{tcs()}} only when compatible with exactly one; others form their own
@@ -80,6 +94,7 @@ haplotype.
 }
 \references{
 Templeton AR, Boerwinkle E, Sing CF (1987) Genetics
-117:343-351. Templeton AR, Sing CF (1993) Genetics 134:659-669.
-Roff DA, Bentzen P (1989) Mol Biol Evol 6:539-545.
+117:343-351. Templeton AR, Sing CF, Kessling AM, Humphries SE (1988)
+Genetics 120:1145-1154. Templeton AR, Sing CF (1993) Genetics
+134:659-669. Roff DA, Bentzen P (1989) Mol Biol Evol 6:539-545.
 }
