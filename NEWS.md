@@ -1,5 +1,14 @@
 # tcsR (development)
 
+* New validation against the original TCS 1.21 program
+  (`inst/validation/tcs121/`): a headless runner for `TCS1.21.jar` and
+  `compare_tcs121.R`, which compares connection limits, haplotypes and
+  networks on the three published alignments. The limits and haplotype sets
+  agree on all three. The 74 vs 77-step difference at 29,903 sites comes
+  from TCS 1.21's 2,000-step numerical integration, not from its `b = 3`.
+* `parsimony_limit()` no longer fails for `b > 2`: the likelihood is now
+  integrated only where Equation 6 is positive.
+
 * New worked example, `vignette("crayfish")`, with data: 16S haplotypes of
   stygobitic *Orconectes* crayfishes from Buhay and Crandall (2005,
   Molecular Ecology 14:4259-4273; GenBank AY853595-AY853665) and the
