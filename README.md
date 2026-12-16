@@ -27,7 +27,9 @@ Crandall 2000), and adds:
 * **A Shiny app**, `run_app()`, for all of the above.
 
 Start with `vignette("tcsR")`, then `vignette("ngs")` and
-`vignette("analysis")`.
+`vignette("analysis")`. `vignette("crayfish")` is a worked example that
+repeats a published TCS and diversity analysis (Buhay and Crandall 2005,
+cave crayfish 16S) and compares the results with the paper.
 
 ## Install
 

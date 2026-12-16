@@ -10,7 +10,9 @@
 #' * `theta_W`: Watterson's (1975) estimator, S / a1, per sequence and per
 #'   site.
 #' * `pi`: nucleotide diversity, Tajima's (1983) mean number of pairwise
-#'   differences, per sequence and per site (Nei 1987 eq. 10.5).
+#'   differences, per sequence and per site (Nei 1987 eq. 10.5), with its
+#'   sampling standard deviation `pi_sd` / `pi_site_sd` (Nei 1987 eq. 10.7,
+#'   from Nei and Tajima 1981; the "SD of Pi" that DnaSP reports).
 #' * `tajima_D`: Tajima's (1989) D with its two-sided p-value from Tajima's
 #'   beta distribution approximation. Dmax follows Tajima's separate
 #'   formulas for even and odd n (pegas uses the odd-n formula for both, so
@@ -35,6 +37,7 @@
 #' @return A data frame with one row overall (and one per group with `by`).
 #' @references
 #' Nei M (1987) Molecular Evolutionary Genetics. Columbia University Press.
+#' Nei M, Tajima F (1981) Genetics 97:145-163.
 #' Tajima F (1983) Genetics 105:437-460. Tajima F (1989) Genetics 123:585-595.
 #' Watterson GA (1975) Theoretical Population Biology 7:256-276.
 #' @export
@@ -123,10 +126,16 @@ diversity_stats <- function(x, by = NULL, n = NULL, outgroup = NULL) {
     Hd <- N / (N - 1) * (1 - sp2)
     vHd <- 2 / (N * (N - 1)) * (2 * (N - 2) * (sp3 - sp2^2) + sp2 - sp2^2)
     pi <- sum(outer(cnt, cnt) * D) / (N * (N - 1))
+    # Sampling variance of pi, Nei (1987) eq. 10.7 (Nei & Tajima 1981).
+    s1 <- sum(outer(p, p) * D); s2 <- sum(outer(p, p) * D^2)
+    s3 <- sum(p * (D %*% p)^2)
+    vpi <- if (N >= 2) 2 / (N * (N - 1)) *
+      (2 * (N - 2) * (s3 - s1^2) + s2 - s1^2) else NA_real_
   } else {
     Hd <- 1 - sp2
     vHd <- NA_real_
     pi <- sum(outer(p, p) * D)
+    vpi <- NA_real_
   }
   thetaW <- tajD <- tajP <- NA_real_
   if (is.finite(N) && N >= 2) {
@@ -158,7 +167,8 @@ diversity_stats <- function(x, by = NULL, n = NULL, outgroup = NULL) {
              shannon_even = if (nrow(H) > 1) shannon / log(nrow(H)) else NA_real_,
              sites = L, S = S,
              theta_W = thetaW, theta_W_site = thetaW / L,
-             pi = pi, pi_site = pi / L,
+             pi = pi, pi_sd = sqrt(pmax(vpi, 0)), pi_site = pi / L,
+             pi_site_sd = sqrt(pmax(vpi, 0)) / L,
              tajima_D = tajD, tajima_p = tajP, fu_Fs = fuFs, R2 = R2,
              raggedness = rag, fay_wu_H = faywuH,
              stringsAsFactors = FALSE)
