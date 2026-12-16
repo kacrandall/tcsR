@@ -1,5 +1,17 @@
 # tcsR (development)
 
+* New worked example, `vignette("crayfish")`, with data: 16S haplotypes of
+  stygobitic *Orconectes* crayfishes from Buhay and Crandall (2005,
+  Molecular Ecology 14:4259-4273; GenBank AY853595-AY853665) and the
+  individuals per cave from the paper's Table 1
+  (`extdata/Orconectes_cave_16S.fasta`, `Orconectes_cave_samples.csv`).
+  The vignette and `tests/testthat/test-crayfish.R` check the network
+  (9-step limit, *packardi* as a separate network, ancestral haplotypes 7
+  and 27) and the diversity statistics against the published results.
+* `diversity_stats()` reports the sampling standard deviation of
+  nucleotide diversity, `pi_sd` and `pi_site_sd` (Nei 1987 eq. 10.7), as
+  in DnaSP and the published tables that use it.
+
 * VILOCA (Fuhrmann et al. 2024) joins the haplotype callers:
   `call_haplotypes(caller = "viloca")`, `read_calls(caller = "viloca")` and
   `available_callers()`. It supersedes ShoRAH from the same group, uses the

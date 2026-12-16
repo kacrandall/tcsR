@@ -1,0 +1,179 @@
+---
+title: "Worked example: cave crayfish phylogeography"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Worked example: cave crayfish phylogeography}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
+                      fig.height = 5.5, dpi = 72)
+```
+
+This example repeats the network and diversity analyses of Buhay and
+Crandall (2005), *Subterranean phylogeography of freshwater crayfishes
+shows extensive gene flow and surprisingly large population sizes*,
+Molecular Ecology 14:4259-4273 (doi:10.1111/j.1365-294X.2005.02755.x),
+and checks the results against the published ones.
+
+The data are 69 mitochondrial 16S haplotypes from four stygobitic
+*Orconectes* lineages along the Cumberland Plateau (GenBank
+AY853595-AY853663), plus two *Cambarus* outgroups (AY853664-AY853665).
+Table 1 of the paper gives the number of individuals with each haplotype in
+each of 67 caves.
+
+## Data
+
+The haplotype alignment holds one sequence per haplotype, labelled with
+the paper's haplotype number. The sample table has one row per individual,
+so each individual is given the sequence of its haplotype.
+
+```{r}
+library(tcsR)
+aln <- read_alignment(system.file("extdata", "Orconectes_cave_16S.fasta",
+                                  package = "tcsR"))
+md <- read.csv(system.file("extdata", "Orconectes_cave_samples.csv",
+                           package = "tcsR"), stringsAsFactors = FALSE)
+dim(aln)
+table(md$species)
+
+ind <- aln[md$haplotype, ]
+rownames(ind) <- md$sample
+x <- input_alignment(ind, metadata = md)
+x
+```
+
+The GenBank sequences of haplotypes 1 and 7 are identical, so 68 distinct
+sequences are found, not 69.
+
+## Network
+
+```{r}
+net <- tcs(x)
+net
+```
+
+The 95% connection limit for 485 sites is 9 steps, as in the paper. *O.
+australis packardi* (haplotypes 1-16) forms its own network; the other
+three lineages are joined within the limit. This is the result reported in
+the paper (Fig. 4).
+
+```{r}
+hap_of <- tapply(md$haplotype, net$assignment[md$sample],
+                 function(h) paste(sort(unique(h)), collapse = "/"))
+species_of <- tapply(md$species, net$assignment[md$sample], unique)
+table(species = species_of[net$haplotypes$id], network = net$haplotypes$network)
+```
+
+The closest pair of haplotypes across the two networks:
+
+```{r}
+D <- net$distances
+between <- D[net$haplotypes$network == 1, net$haplotypes$network == 2]
+min(between)
+```
+
+With this MAFFT alignment they are 11 steps apart; the paper (aligned by
+eye) reports 10 steps between haplotypes 8 and 17. Either way they are
+beyond the 9-step limit.
+
+The haplotypes with the highest outgroup weight in each network are the
+paper's ancestral haplotypes, 7 (*packardi*) and 27 (*australis*):
+
+```{r}
+s <- summary(net)
+s$haplotype <- hap_of[s$id]
+do.call(rbind, lapply(split(s, s$network), function(d)
+  d[which.max(d$outgroup_weight), c("network", "haplotype", "frequency",
+                                    "degree", "outgroup_weight")]))
+```
+
+```{r, fig.height = 6}
+plot(net, color_by = "species", labels = FALSE, scale_bar = TRUE)
+```
+
+### Outgroups
+
+Joining the outgroups with `connect_all = TRUE` places them far outside the
+limit, as in the paper (21 and 25 steps from haplotype 2 there; the exact
+numbers depend on how the outgroup indels are aligned).
+
+```{r}
+og <- tcs(aln, connect_all = TRUE)
+d <- og$distances
+for (o in c("C_gentryi", "C_graysoni")) {
+  i <- og$assignment[o]
+  di <- d[match(i, og$haplotypes$id), ]
+  di[match(i, og$haplotypes$id)] <- Inf
+  cat(o, ":", min(di), "steps to", unlist(og$haplotypes$members[which.min(di)]), "\n")
+}
+```
+
+## Diversity statistics
+
+```{r}
+st <- diversity_stats(x, by = "species")
+st[, c("species", "n", "h", "sites", "S", "pi_site", "pi_site_sd",
+       "theta_W_site", "tajima_D")]
+```
+
+Table 2 of the paper, with current diversity (theta-pi, DnaSP) and
+historical diversity (theta-W, LAMARC):
+
+```{r}
+published <- data.frame(
+  species = c("O. a. australis", "O. a. packardi", "O. incomptus", "O. sp. nov."),
+  pi_site = c(0.00894, 0.00455, 0.00508, 0.00238),
+  pi_site_sd = c(0.00020, 0.00043, 0.00092, 0.00027),
+  theta_W_site = c(0.01593, 0.00606, 0.00477, 0.00242))
+cmp <- merge(st[, c("species", "pi_site", "pi_site_sd", "theta_W_site")],
+             published, by = "species", suffixes = c("", "_paper"))
+cmp[, -1] <- signif(cmp[, -1], 3)
+cmp
+```
+
+Nucleotide diversity and its standard deviation agree with the paper to
+within 1-3% for three species and 5% for *packardi*. Small differences are
+expected: the paper used its own by-eye alignment, and *packardi*
+haplotype 1 differs from haplotype 7 there but not in GenBank. Watterson's
+estimator agrees closely for *O. incomptus* and *O.* sp. nov. The paper's
+historical estimates came from LAMARC, a coalescent likelihood method, not
+from S / a1, so for the two lineages with many rare haplotypes the
+estimates differ more. The conclusion is the same: *O. a. australis* shows
+theta-pi well below theta-W (a recent decline, Tajima's D negative), while
+the other cave species show similar current and historical diversity.
+
+## Nested clades
+
+`nest_clades()` builds the nested design from the network. Its clades
+list `tcsR`'s own haplotype ids, so they are translated back to the
+paper's haplotype numbers here.
+
+```{r}
+design <- nest_clades(net)
+cl <- design$clades[lengths(design$clades$members) > 0, ]
+table(level = cl$level)
+three <- cl[cl$level == 3, ]
+data.frame(clade = three$clade,
+           species = vapply(three$members, function(m)
+             paste(sort(unique(species_of[m])), collapse = " + "), ""),
+           haplotypes = vapply(three$members, function(m)
+             {
+             h <- as.integer(unlist(strsplit(gsub("H", "", hap_of[m]), "/")))
+             paste(sort(h), collapse = ",")
+           }, ""))
+```
+
+The paper reports 34 one-step, 14 two-step, 8 three-step and 3 four-step
+clades (Table 4). The automatic nesting also gives 8 three-step clades,
+and they follow the same lineages: *O. incomptus* (17-20) and *O.* sp. nov.
+(21-25) are each one three-step clade, as in the paper, and *O. a.
+australis* is split into several. They are not identical to the paper's
+clades. Here all of *packardi* is one three-step clade (the paper split it
+into 3-1 and 3-2), haplotype 26 joins the sp. nov. clade, and the
+*australis* clades are cut at different places. The paper resolved the
+network's loops by hand before nesting, and *packardi* is nested here as a
+separate network rather than joined to the rest at 10 steps, so the lower
+levels have more clades (37 one-step and 18 two-step).

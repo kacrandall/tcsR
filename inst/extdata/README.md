@@ -18,3 +18,18 @@
   classifying patient, victim and LA control sequences (3-fold
   cross-validation), used to test the reader. Positions are numbered as
   deepBreaks numbers them, after dropping columns with more than 70% gaps.
+* `Orconectes_cave_16S.fasta`: mitochondrial 16S rDNA haplotypes of the
+  stygobitic (cave) crayfishes *Orconectes australis packardi* (H01-H16),
+  *O. incomptus* (H17-H20), *O.* sp. nov. (H21-H25, since described as
+  *O. barri*) and *O. a. australis* (H26-H69), plus the outgroups
+  *Cambarus gentryi* and *C. graysoni*. 71 sequences, GenBank
+  AY853595-AY853665, aligned with MAFFT (`--auto`) to 485 sites, the
+  length given in the paper. Haplotype numbers are the paper's.
+  `Orconectes_cave_16S_accessions.csv` maps labels to accessions.
+  Note that the GenBank sequences of haplotypes 1 and 7 are identical.
+* `Orconectes_cave_samples.csv`: one row per sequenced individual (462),
+  with its haplotype, species, cave, state and county, transcribed from
+  Table 1 of the paper. Source: Buhay JE, Crandall KA (2005) Molecular
+  Ecology 14:4259-4273, doi:10.1111/j.1365-294X.2005.02755.x. (The text
+  of the paper says 421 individuals; Table 1 lists 462, of which 321 are
+  *O. a. australis*.)

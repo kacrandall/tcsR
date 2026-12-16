@@ -34,7 +34,9 @@ deviation.
 \item \code{theta_W}: Watterson's (1975) estimator, S / a1, per sequence and per
 site.
 \item \code{pi}: nucleotide diversity, Tajima's (1983) mean number of pairwise
-differences, per sequence and per site (Nei 1987 eq. 10.5).
+differences, per sequence and per site (Nei 1987 eq. 10.5), with its
+sampling standard deviation \code{pi_sd} / \code{pi_site_sd} (Nei 1987 eq. 10.7,
+from Nei and Tajima 1981; the "SD of Pi" that DnaSP reports).
 \item \code{tajima_D}: Tajima's (1989) D with its two-sided p-value from Tajima's
 beta distribution approximation. Dmax follows Tajima's separate
 formulas for even and odd n (pegas uses the odd-n formula for both, so
@@ -56,6 +58,7 @@ diversity_stats(f)
 }
 \references{
 Nei M (1987) Molecular Evolutionary Genetics. Columbia University Press.
+Nei M, Tajima F (1981) Genetics 97:145-163.
 Tajima F (1983) Genetics 105:437-460. Tajima F (1989) Genetics 123:585-595.
 Watterson GA (1975) Theoretical Population Biology 7:256-276.
 }
