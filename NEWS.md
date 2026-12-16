@@ -1,5 +1,40 @@
 # tcsR (development)
 
+* `tcs()` gains `b`, the number of alternative states per site in the
+  connection-limit equation of Templeton et al. (1992). `b = 2` (the
+  default) follows *pegas* and *haplotypes*; `b = 3` is TCS 1.21's value.
+  `parsimony_limit(L, b = 3)` used to fail: the last factor of Equation 6
+  stops being a probability above q = 0.634 when b * r = 3, so the Pitman
+  estimator returned `NaN`. Equation 7's posterior is now taken over the
+  region where Equation 6 is defined. In practice the limit is almost
+  insensitive to `b` (identical at 485 to 29,903 sites; the parsimony
+  probability moves in the sixth decimal).
+* New `simulate_reads()` and `score_calls()`: draw sequencing reads from a
+  known haplotype set and score a caller's output against that truth, so the
+  NGS path can be measured end to end rather than only at its parsers.
+* `compare_to_truth()` reports link precision as well as recall:
+  `split_precision`, `beyond_limit_links` and `beyond_limit_true`, so the
+  false-link rate of `connect_all = TRUE` can be stated.
+* `homoplasy_sites()` documents its measured recall and precision, and warns
+  that it is not usable under recombination, where nearly every call is a
+  false positive. Use `recombination_test()` first.
+* `recombination_test()` documents the tail of equation 5.3 of Crandall and
+  Templeton (1999): the chapter's worked example reports the strict tail
+  (0.0008) while its equation specifies the inclusive tail (0.0179), and
+  `tcsR` follows the equation.
+* `nested_anova()` documents that `p_bonferroni` is the column to use: the
+  unadjusted procedure of the original method rejects at some level in about
+  16% of null runs, against about 5% adjusted.
+* The validation suite runs replicates in parallel (`cores`), adds
+  `val_stats_extra()` (Fay and Wu's H, raggedness, R2, Hudson's Fst, Phi_ST
+  and Snn, none of which had a comparison before), `val_ngs_end_to_end()`,
+  and `table2_summary()` / `table2_noise_floor()`, which report confidence
+  intervals and pool the condition that was in the table twice.
+* New `check_published_tables()` and a `validation` GitHub Actions workflow:
+  the suite is re-run and every value published in the manuscript
+  (`inst/validation/expected.csv`) is checked, so a table entry cannot drift
+  without a red build.
+
 * New worked example, `vignette("crayfish")`, with data: 16S haplotypes of
   stygobitic *Orconectes* crayfishes from Buhay and Crandall (2005,
   Molecular Ecology 14:4259-4273; GenBank AY853595-AY853665) and the

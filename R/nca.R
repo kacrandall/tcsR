@@ -214,7 +214,15 @@ print.nested_design <- function(x, ...) {
 #'   level rows for the number of nesting levels tested, and the
 #'   within-clade rows for the number of clades tested at that level, so the
 #'   chance of any false positive stays at the nominal level; `p_perm` and
-#'   `p_F` are the unadjusted values of the original method. `contrasts`, the adjacent-subclade contrasts of
+#'   `p_F` are the unadjusted values of the original method.
+#'
+#'   **Use `p_bonferroni`.** `p_perm` and `p_F` test every nesting level at
+#'   the nominal level without adjustment, as the original method does: on
+#'   simulated data with no real association that rejects at some level in
+#'   about 16% of runs, against about 5% for `p_bonferroni` (see
+#'   the validation report, `inst/validation/validation_report.Rmd`). The unadjusted columns are kept so that the
+#'   published procedure can be reproduced exactly, not because they are the
+#'   recommended test. `contrasts`, the adjacent-subclade contrasts of
 #'   average excesses within significant clades (quantitative phenotypes);
 #'   and the `design`.
 #' @references Templeton AR, Boerwinkle E, Sing CF (1987) Genetics

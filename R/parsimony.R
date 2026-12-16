@@ -47,16 +47,28 @@ parsimony_limit <- function(seqlength, prob = 0.95, b = 2, r = 1,
     (j - 1) * log(2 - q * (br + 1) / br) + log(1 - 2 * q * (1 - q / br))
 }
 
+# Largest q for which Equation 6 is still a probability. Its last factor,
+# 1 - 2q(1 - q/br), is an approximation that turns negative above the smaller
+# root of (2/br)q^2 - 2q + 1 = 0 whenever br > 2. For br = 2 (the sequence-data
+# case of pegas and haplotypes) that root is exactly 1 and the whole unit
+# interval is available; for br = 3 (TCS 1.21) it is about 0.634, so the
+# posterior of Equation 7 is taken over the region where Equation 6 is defined.
+.q_upper <- function(br) {
+  if (br <= 2) return(1 - 1e-9)
+  min(1 - 1e-9, br * (1 - sqrt(1 - 2 / br)) / 2 - 1e-9)
+}
+
 # Pitman estimator (posterior mean of q under a uniform prior), Equation 7.
 .pitman_q <- function(j, m, br) {
   f <- function(q) .log_L(q, j, m, br)
-  mode <- stats::optimize(f, c(1e-12, 1 - 1e-9), maximum = TRUE)
+  qmax <- .q_upper(br)
+  mode <- stats::optimize(f, c(1e-12, qmax), maximum = TRUE)
   lmax <- mode$objective
   # Upper bound where the scaled likelihood is negligible.
   g <- function(q) f(q) - lmax + 60
-  hi <- if (g(1 - 1e-9) < 0) {
-    stats::uniroot(g, c(mode$maximum, 1 - 1e-9))$root
-  } else 1 - 1e-9
+  hi <- if (g(qmax) < 0) {
+    stats::uniroot(g, c(mode$maximum, qmax))$root
+  } else qmax
   dens <- function(q) exp(f(q) - lmax)
   num <- stats::integrate(function(q) q * dens(q), 0, hi,
                           rel.tol = 1e-10, subdivisions = 500L)$value

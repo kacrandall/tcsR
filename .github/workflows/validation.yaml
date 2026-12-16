@@ -1,0 +1,86 @@
+name: validation
+
+# Re-runs the validation suite and fails if any number published in the
+# manuscript has moved. The suite is seeded, so a change here means the code
+# changed, not the random draw. Expected values live in
+# inst/validation/expected.csv.
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'R/**'
+      - 'src/**'
+      - 'inst/validation/**'
+      - '.github/workflows/validation.yaml'
+  pull_request:
+    paths:
+      - 'R/**'
+      - 'src/**'
+      - 'inst/validation/**'
+      - '.github/workflows/validation.yaml'
+  schedule:
+    - cron: '0 5 * * 1'
+  workflow_dispatch:
+    inputs:
+      reps:
+        description: 'Replicates per condition'
+        default: '100'
+      table2_reps:
+        description: 'Replicates per condition for the Table 2 arms'
+        default: '500'
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      R_KEEP_PKG_SOURCE: yes
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: |
+            any::pegas
+            any::ape
+            local::.
+
+      - name: Run the validation suite
+        run: |
+          reps <- as.integer(Sys.getenv("REPS", "100"))
+          t2 <- as.integer(Sys.getenv("TABLE2_REPS", "500"))
+          library(tcsR)
+          source("inst/validation/run_validation.R")
+          run_validation(out_dir = "tcsR_validation", reps = reps,
+                         table2_reps = t2,
+                         cores = max(1L, parallel::detectCores()))
+        shell: Rscript {0}
+        env:
+          REPS: ${{ github.event.inputs.reps || '100' }}
+          TABLE2_REPS: ${{ github.event.inputs.table2_reps || '500' }}
+
+      - name: Check the published tables
+        run: |
+          library(tcsR)
+          source("inst/validation/run_validation.R")
+          res <- check_published_tables("tcsR_validation",
+                                        expected = "inst/validation/expected.csv")
+          utils::write.csv(res, "tcsR_validation/check.csv", row.names = FALSE)
+          if (any(!res$pass)) {
+            stop(sum(!res$pass), " published value(s) no longer reproduce; ",
+                 "see the check table above and tcsR_validation/check.csv")
+          }
+        shell: Rscript {0}
+
+      - name: Upload the validation output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: validation-output
+          path: tcsR_validation/

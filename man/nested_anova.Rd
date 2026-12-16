@@ -42,7 +42,15 @@ plus the error row. \code{p_bonferroni} (and \code{p_F_bonferroni}) adjust the
 level rows for the number of nesting levels tested, and the
 within-clade rows for the number of clades tested at that level, so the
 chance of any false positive stays at the nominal level; \code{p_perm} and
-\code{p_F} are the unadjusted values of the original method. \code{contrasts}, the adjacent-subclade contrasts of
+\code{p_F} are the unadjusted values of the original method.
+
+\strong{Use \code{p_bonferroni}.} \code{p_perm} and \code{p_F} test every nesting level at
+the nominal level without adjustment, as the original method does: on
+simulated data with no real association that rejects at some level in
+about 16\% of runs, against about 5\% for \code{p_bonferroni} (see
+the validation report, \code{inst/validation/validation_report.Rmd}). The unadjusted columns are kept so that the
+published procedure can be reproduced exactly, not because they are the
+recommended test. \code{contrasts}, the adjacent-subclade contrasts of
 average excesses within significant clades (quantitative phenotypes);
 and the \code{design}.
 }

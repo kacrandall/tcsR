@@ -31,3 +31,22 @@ Such sites are marked \code{loop_only}: all their changes lie on links that
 are part of a loop. Sites with changes outside loops are homoplastic on
 every resolution of the network.
 }
+\section{Accuracy, and when not to use this}{
+
+On simulated genealogies with rate variation among sites and no
+recombination, this function recovers 70-75\% of the sites that truly
+mutated more than once, and 76-85\% of the sites it calls outside loops
+are true homoplasies (500 replicates per condition; see
+the validation report, \code{inst/validation/validation_report.Rmd}).
+
+Under recombination it is not usable. Recombination makes the sites'
+genealogies conflict, so a single network cannot satisfy them all and the
+extra changes it is forced to draw look exactly like repeat mutation:
+precision outside loops falls from 0.76 with no recombination to 0.17,
+0.07 and 0.04 at rho = 2, 10 and 50, while recall rises, so
+nearly every call is a false positive. Test for recombination first with
+\code{\link[=recombination_test]{recombination_test()}}, and treat these calls as evidence of conflict
+rather than of repeat mutation whenever that test is significant or the
+network carries many loops.
+}
+

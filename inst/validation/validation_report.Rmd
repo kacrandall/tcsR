@@ -177,6 +177,25 @@ sc <- rd("arg_simulator.csv")
 if (!is.null(sc)) tab(sc, 2)
 ```
 
+### 7. Table 2 with uncertainty
+
+`Gamma shape = Inf` below and `rho = 0` in section 7b are the same condition
+(no recombination, equal rates among sites) drawn with different seeds. They
+are pooled into one row here, and the difference between the two draws is
+reported separately as an empirical noise floor for every other entry of the
+table. Rates of replicates get Wilson intervals, ratios pooled over sites get
+a replicate bootstrap (sites within a replicate are not independent), and
+means get a replicate standard error.
+
+```{r}
+h <- file.path(params$results, "homoplasy.csv")
+a <- file.path(params$results, "arg_recombination.csv")
+if (file.exists(h) && file.exists(a)) {
+  tab(table2_summary(h, a))
+  tab(table2_noise_floor(h, a))
+}
+```
+
 ### 7a. Homoplasy (no recombination)
 
 30 sequences, 800 sites, theta = 0.01, networks joined, gamma shape from

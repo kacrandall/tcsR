@@ -51,11 +51,26 @@ tail probability of the observed orientation, as in the paper, and
 orientation. The same test covers the paper's second case, a recombinant
 joined by a single branch: the homoplasies it shares with a third network
 are the sites at which it matches that network.
+}
+\section{The tail of equation 5.3}{
+
+Equation 5.3 of Crandall and Templeton (1999) is written as the inclusive
+tail \eqn{P(K \ge \kappa)}{P(K >= kappa)}, and that is what this function
+reports. The worked example of that chapter gives \code{p = 0.0008} for
+\code{alpha = 18}, \code{beta = 6}, \code{kappa = 16}, whereas the inclusive tail of the
+hypergeometric distribution for those values is \code{0.0179}; the published
+number is the strict tail, \code{P(K >= 17) = 0.00081}. The chapter's text and
+its worked number therefore disagree by one step, and \code{tcsR} follows the
+equation rather than the example: for a discrete statistic the inclusive
+tail is the one that keeps the test at or below its nominal level, and
+the simulations in the validation report (\code{inst/validation/validation_report.Rmd}) confirm a family-wise false
+positive rate at or under 0.05 with it.
 
 Sites where r differs from both parents (\code{private}) are mutations that
 accumulated after the recombination event; when there are none, the
 recombinant could also be a PCR artefact (Crandall and Templeton 1999).
 }
+
 \references{
 Crandall KA, Templeton AR (1999) Statistical methods for
 detecting recombination. In: Crandall KA (ed) The Evolution of HIV,

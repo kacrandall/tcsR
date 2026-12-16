@@ -64,6 +64,9 @@ ui <- bslib::page_navbar(
         width = 300,
         sliderInput("prob", "Parsimony probability", 0.80, 0.99, 0.95, 0.01),
         numericInput("limit", "Fixed connection limit (steps, blank = from probability)", NA, 1),
+        selectInput("b", "States per site (b)",
+                    c("2 (pegas, haplotypes; tcsR default)" = "2",
+                      "3 (TCS 1.21)" = "3"), selected = "2"),
         checkboxInput("connect_all", "Connect all networks (long branches beyond the limit)", FALSE),
         selectInput("gaps", "Gaps", c("missing", "fifth")),
         selectInput("ambiguity", "Ambiguity codes", c("missing", "compatible")),
@@ -254,6 +257,7 @@ server <- function(input, output, session) {
     lim <- if (is.na(input$limit)) NULL else input$limit
     withProgress(message = "Building network", {
       res <- tryCatch(tcs(rv$input, prob = input$prob, limit = lim,
+                          b = as.numeric(input$b %||% 2),
                           connect_all = input$connect_all, gaps = input$gaps,
                           ambiguity = input$ambiguity), error = function(e) e)
     })
@@ -415,7 +419,8 @@ server <- function(input, output, session) {
     input$run_rec
     isolate({
       req(rv$input, input$run_rec > 0)
-      net <- rv$limit_net %||% tcs(rv$input, prob = input$prob)
+      net <- rv$limit_net %||% tcs(rv$input, prob = input$prob,
+                                   b = as.numeric(input$b %||% 2))
       tryCatch(print(recombination_test(net, neighbours = input$rec_nb,
                                         min_sites = input$rec_min)),
                error = function(e) cat("Error:", conditionMessage(e)))

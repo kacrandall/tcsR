@@ -19,6 +19,15 @@ cycles), \code{split_recall} (share of the true tree's informative splits,
 among sampled haplotypes, that are a single link of the network) and
 \code{distance_match} (share of pairs of haplotypes in the same network whose
 path length in the network equals their number of differences).
+
+Three further columns measure the \emph{precision} of the links rather than
+their recall, which matters for \code{connect_all = TRUE}, where links are
+added beyond the parsimony limit and recall can only rise:
+\code{split_precision} (share of the network's own bridge links whose split
+is a true split), \code{beyond_limit_links} (links added beyond the limit)
+and \code{beyond_limit_true} (how many of those recover a true split). The
+false-link rate of the relaxed mode is
+\code{1 - beyond_limit_true / beyond_limit_links}.
 }
 \description{
 Measures how well a network recovers a genealogy simulated by

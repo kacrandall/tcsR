@@ -8,6 +8,7 @@ tcs(
   x,
   prob = 0.95,
   limit = NULL,
+  b = 2,
   connect_all = FALSE,
   gaps = c("missing", "fifth"),
   ambiguity = c("missing", "compatible"),
@@ -27,7 +28,16 @@ character matrix or an \code{ape::DNAbin} object.}
 \item{prob}{Probability of parsimony used for the connection limit.}
 
 \item{limit}{Optional fixed connection limit (number of steps). Overrides
-\code{prob}.}
+\code{prob} and \code{b}.}
+
+\item{b}{Number of alternative states per site in Equations 6-8 of
+Templeton, Crandall and Sing (1992), which set the connection limit.
+\code{b = 2} (the default) follows \emph{pegas} and \emph{haplotypes}; \code{b = 3} is what
+TCS 1.21 (Clement, Posada and Crandall 2000) uses, and is the value to
+pass when reproducing a published TCS analysis. The choice matters: it
+changes the limit by a few steps on short alignments and by several on
+long ones (see \code{\link[=parsimony_limit]{parsimony_limit()}} and the comparison in
+the validation report, \code{inst/validation/validation_report.Rmd}).}
 
 \item{connect_all}{If \code{TRUE}, networks that remain separate at the
 connection limit are still joined, through their closest haplotypes, so

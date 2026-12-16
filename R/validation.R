@@ -83,6 +83,15 @@ simulate_coalescent <- function(n = 50, L = 1000, theta = 0.01,
 #'   among sampled haplotypes, that are a single link of the network) and
 #'   `distance_match` (share of pairs of haplotypes in the same network whose
 #'   path length in the network equals their number of differences).
+#'
+#'   Three further columns measure the *precision* of the links rather than
+#'   their recall, which matters for `connect_all = TRUE`, where links are
+#'   added beyond the parsimony limit and recall can only rise:
+#'   `split_precision` (share of the network's own bridge links whose split
+#'   is a true split), `beyond_limit_links` (links added beyond the limit)
+#'   and `beyond_limit_true` (how many of those recover a true split). The
+#'   false-link rate of the relaxed mode is
+#'   `1 - beyond_limit_true / beyond_limit_links`.
 #' @export
 compare_to_truth <- function(net, sim) {
   g <- net$graph
@@ -95,12 +104,14 @@ compare_to_truth <- function(net, sim) {
   # splits of the network: bridges, as sets of sampled haplotypes
   br <- igraph::bridges(g)
   sampled <- igraph::V(g)$name[igraph::V(g)$type == "sampled"]
-  net_sp <- unlist(lapply(as.integer(br), function(e) {
+  # one split per bridge edge, taken from the side holding its first endpoint
+  br_side <- lapply(as.integer(br), function(e) {
     h <- igraph::delete_edges(g, e)
     cm <- igraph::components(h)$membership
-    ends <- igraph::ends(g, e, names = FALSE)
-    lapply(ends, function(v) sort(intersect(igraph::V(g)$name[cm == cm[v]], sampled)))
-  }), recursive = FALSE)
+    v <- igraph::ends(g, e, names = FALSE)[1]
+    sort(intersect(igraph::V(g)$name[cm == cm[v]], sampled))
+  })
+  net_sp <- br_side
   canon <- function(s) {
     other <- sort(setdiff(hp$id, s))
     if (length(s) > length(other) || (length(s) == length(other) &&
@@ -110,6 +121,24 @@ compare_to_truth <- function(net, sim) {
   tk <- vapply(true_sp, canon, "")
   nk <- vapply(net_sp, canon, "")
   recall <- if (length(tk)) mean(tk %in% nk) else NA_real_
+  # precision of the network's own links, overall and for the links that the
+  # relaxed mode adds beyond the parsimony limit
+  # Precision is judged on informative splits only, the same set the true
+  # splits were filtered to: a link to a single haplotype carries no split
+  # information and cannot be scored either way.
+  informative <- function(k) {
+    sz <- lengths(strsplit(k, ",", fixed = TRUE))
+    sz >= 2 & sz <= nh - 2
+  }
+  nk_inf <- unique(nk[informative(nk)])
+  precision <- if (length(nk_inf)) mean(nk_inf %in% tk) else NA_real_
+  bl <- igraph::E(g)$beyond_limit
+  bl_idx <- if (is.null(bl)) integer(0) else which(bl)
+  on_bridge <- match(bl_idx, as.integer(br))
+  # one entry per connection, not per edge: a long branch is a chain of
+  # inferred intermediates whose edges all carry the same split
+  bl_all <- unique(nk[stats::na.omit(on_bridge)])
+  bl_keys <- bl_all[informative(bl_all)]
   # path distance vs differences
   D <- net$distances
   P <- igraph::distances(g, hp$id, hp$id)
@@ -120,7 +149,10 @@ compare_to_truth <- function(net, sim) {
              excess_steps = igraph::ecount(g) - sim$true_length,
              loops = igraph::ecount(g) - igraph::vcount(g) +
                igraph::components(g)$no,
-             split_recall = recall, distance_match = dm)
+             split_recall = recall, distance_match = dm,
+             split_precision = precision,
+             beyond_limit_links = length(bl_keys),
+             beyond_limit_true = sum(bl_keys %in% tk))
 }
 
 #' Compare a network with TCS 1.21 output
