@@ -15,7 +15,18 @@
 #'   character matrix or an `ape::DNAbin` object.
 #' @param prob Probability of parsimony used for the connection limit.
 #' @param limit Optional fixed connection limit (number of steps). Overrides
-#'   `prob`.
+#'   `prob` and `b`.
+#' @param b Number of alternative states per site in Equations 6-8 of
+#'   Templeton, Crandall and Sing (1992), which set the connection limit.
+#'   `b = 2` (the default) follows *pegas* and *haplotypes*; `b = 3` is what
+#'   TCS 1.21 (Clement, Posada and Crandall 2000) hard-codes. The limit is
+#'   almost insensitive to the choice: it is identical for `b = 2` and
+#'   `b = 3` from 100 to 29,903 sites, and the parsimony probability moves
+#'   only in the sixth decimal. The argument is here to make the convention
+#'   explicit, not because it changes results (see [parsimony_limit()] and
+#'   `inst/validation/tcs121/RESULTS.md`, which traces the 74-against-77-step
+#'   difference with TCS 1.21 at 29,903 sites to that program's 2,000-point
+#'   numerical integration rather than to `b`).
 #' @param connect_all If `TRUE`, networks that remain separate at the
 #'   connection limit are still joined, through their closest haplotypes, so
 #'   all data end up in one network. Those connections are flagged with
@@ -47,7 +58,7 @@
 #' f <- system.file("extdata", "toy.fasta", package = "tcsR")
 #' net <- tcs(f)
 #' net
-tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
+tcs <- function(x, prob = 0.95, limit = NULL, b = 2, connect_all = FALSE,
                 gaps = c("missing", "fifth"),
                 ambiguity = c("missing", "compatible"), pop = NULL,
                 weights = NULL, align = FALSE, metadata = NULL,
@@ -93,7 +104,7 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
   freq[is.na(freq)] <- 0
   members <- split(rownames(aln), factor(col$membership, levels = seq_len(k)))
 
-  plim <- parsimony_limit(ncol(aln), prob = prob)
+  plim <- parsimony_limit(ncol(aln), prob = prob, b = b)
   lim <- if (is.null(limit)) plim$limit else as.integer(limit)
 
   Hv <- H[, sites, drop = FALSE]
@@ -155,7 +166,7 @@ tcs <- function(x, prob = 0.95, limit = NULL, connect_all = FALSE,
     samples = samples,
     metadata = metadata,
     alignment = aln,
-    settings = list(prob = prob, fixed_limit = !is.null(limit),
+    settings = list(prob = prob, b = b, fixed_limit = !is.null(limit),
                     connect_all = connect_all, gaps = gaps,
                     ambiguity = ambiguity, n_sites = ncol(aln),
                     weighted = !is.null(weights))

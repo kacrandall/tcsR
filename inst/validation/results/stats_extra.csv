@@ -1,0 +1,8 @@
+"statistic","compared_with","max_abs_difference","reps"
+"Fay and Wu's H","site-frequency spectrum, independent code",0,33
+"pi (spectrum identity)","site-frequency spectrum identity",0,33
+"raggedness, r","pegas (MMD counts)",0,33
+"R2","pegas (R2.test)",0,33
+"Hudson's Fst","independent code from Hudson et al. (1992) eq. 3",0,33
+"Phi_ST","pegas (amova, squared-distance convention reconciled)",4.57966997657877e-16,33
+"Snn","independent code from Hudson (2000)",0,33

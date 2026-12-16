@@ -1,0 +1,25 @@
+# Committed validation output
+
+The run these tables were taken from, so that the values in
+`inst/validation/expected.csv` can be traced to the replicates behind them.
+
+| File | Contents | Replicates |
+| :-- | :-- | :-- |
+| `recovery.csv` | network recovery against simulated genealogies (Table 1) | 50 per condition |
+| `homoplasy.csv` | homoplasy arm of Table 2 (gamma shape Inf, 1, 0.3, 0.1) | 500 per condition |
+| `arg_recombination.csv` | recombination arm of Table 2 (rho 0, 2, 10, 50) | 500 per condition |
+| `table2.csv` | Table 2 with 95% intervals, pooled condition | derived |
+| `table2_noise_floor.csv` | the same condition drawn twice, as a noise floor | derived |
+| `stats.csv` | summary statistics against pegas (Table 4) | 33 |
+| `stats_extra.csv` | the statistics that had no comparison (Table 4b) | 33 |
+| `association.csv` | type I error and power of the association tests (Table 5) | 100 per effect size |
+| `ngs_end_to_end.csv` | reads to network; caller leg skipped where no caller is installed | 10 per theta |
+
+tcsR 0.1.3, R 4.3.3, four cores. Regenerate with
+`run_validation(out_dir, reps = 100, table2_reps = 500, cores = 4)` and check
+with `check_published_tables(out_dir)`; the `validation` workflow does both.
+
+`gamma shape = Inf` in `homoplasy.csv` and `rho = 0` in
+`arg_recombination.csv` are the same condition under different seeds
+(5000 + r against 7000 + r). They are pooled in `table2.csv` and compared in
+`table2_noise_floor.csv`.

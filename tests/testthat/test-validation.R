@@ -17,7 +17,8 @@ test_that("TCS GML output is compared by grouping and path lengths", {
   # write a GML in the style of TCS: labels hold the sequence names
   v <- igraph::V(net$graph)$name
   mem <- split(names(net$assignment), net$assignment)
-  lab <- vapply(v, function(x) paste(mem[[x]] %||% "", collapse = " "), "")
+  lab <- vapply(v, function(x)
+    if (is.null(mem[[x]])) "" else paste(mem[[x]], collapse = " "), "")
   el <- igraph::as_edgelist(net$graph, names = FALSE)
   gml <- c("graph [", sprintf('  node [ id %d label "%s" ]', seq_along(v), lab),
            sprintf("  edge [ source %d target %d ]", el[, 1], el[, 2]), "]")
