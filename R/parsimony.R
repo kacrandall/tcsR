@@ -50,13 +50,17 @@ parsimony_limit <- function(seqlength, prob = 0.95, b = 2, r = 1,
 # Pitman estimator (posterior mean of q under a uniform prior), Equation 7.
 .pitman_q <- function(j, m, br) {
   f <- function(q) .log_L(q, j, m, br)
-  mode <- stats::optimize(f, c(1e-12, 1 - 1e-9), maximum = TRUE)
+  # The last factor of Equation 6, 1 - 2q(1 - q/br), is negative above
+  # q = br(1 - sqrt(1 - 2/br))/2 when br > 2, so the likelihood is only
+  # defined below that point (for br <= 2 it is positive on all of (0, 1)).
+  qmax <- if (br > 2) br * (1 - sqrt(1 - 2 / br)) / 2 - 1e-9 else 1 - 1e-9
+  mode <- stats::optimize(f, c(1e-12, qmax), maximum = TRUE)
   lmax <- mode$objective
   # Upper bound where the scaled likelihood is negligible.
   g <- function(q) f(q) - lmax + 60
-  hi <- if (g(1 - 1e-9) < 0) {
-    stats::uniroot(g, c(mode$maximum, 1 - 1e-9))$root
-  } else 1 - 1e-9
+  hi <- if (g(qmax) < 0) {
+    stats::uniroot(g, c(mode$maximum, qmax))$root
+  } else qmax
   dens <- function(q) exp(f(q) - lmax)
   num <- stats::integrate(function(q) q * dens(q), 0, hi,
                           rel.tol = 1e-10, subdivisions = 500L)$value

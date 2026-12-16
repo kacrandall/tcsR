@@ -26,3 +26,12 @@ test_that("long alignments are numerically stable", {
   expect_true(p$limit > 50)
   expect_false(anyNA(p$probs$probability))
 })
+
+test_that("parsimony_limit works for b > 2 and matches TCS 1.21 up to 10 kb", {
+  # TCS 1.21 (Utils.calcPars, b = 3) gives these limits; values from
+  # inst/validation/tcs121/compare_tcs121.R.
+  L <- c(100, 500, 1000, 5000, 10000)
+  tcs121 <- c(4, 9, 13, 31, 44)
+  expect_equal(vapply(L, function(x) parsimony_limit(x, b = 3)$limit, 0), tcs121)
+  expect_equal(vapply(L, function(x) parsimony_limit(x, b = 2)$limit, 0), tcs121)
+})
