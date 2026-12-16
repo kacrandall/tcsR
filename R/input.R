@@ -95,12 +95,14 @@ input_alignment <- function(file, metadata = NULL, sample_from = "label",
 #'   `fastq2`). Or a named character vector of BAM files.
 #' @param reference Reference FASTA for mapping and calling.
 #' @param caller Haplotype caller: `"auto"` (chosen per sample from its read
-#'   diversity) or one of `"cliquesnv"`, `"predicthaplo"`, `"shorah"`.
+#'   diversity) or one of `"cliquesnv"`, `"predicthaplo"`, `"shorah"`,
+#'   `"viloca"`.
 #' @param weight `"frequency"` (each sample weighs the same) or `"reads"`
 #'   (frequencies times mean read depth).
 #' @param out_dir Working directory for mapping and caller output.
 #' @param threads Threads for mapping and calling.
-#' @param ... Passed to [call_haplotypes()] (e.g. `min_freq`, `goal`).
+#' @param ... Passed to [call_haplotypes()] (e.g. `min_freq`, `goal`,
+#'   `reads`, `window`).
 #' @export
 input_ngs <- function(samples, reference, metadata = NULL, caller = "auto",
                       weight = c("frequency", "reads"),

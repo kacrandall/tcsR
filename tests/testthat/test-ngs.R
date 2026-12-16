@@ -77,3 +77,56 @@ test_that("missing tools give a helpful error", {
   Sys.setenv(PATH = "")
   expect_error(tcsR:::.need_tool("definitely-not-a-tool"), "bioconda")
 })
+
+test_that("VILOCA windows are read, selected and listed", {
+  d <- xf("viloca")
+
+  # one window file: same format as ShoRAH
+  w1 <- read_calls(file.path(d, "w-ref-1-40.reads-support.fas"), "viloca",
+                   sample = "v")
+  expect_s3_class(w1, "ngs_haplotypes")
+  expect_equal(nrow(w1), 2)             # posterior 0.3 dropped
+  expect_equal(w1$frequency, c(0.8, 0.2))
+  expect_equal(w1$start, c(1L, 1L))
+  expect_equal(w1$end, c(40L, 40L))
+  expect_equal(unique(w1$caller), "viloca")
+
+  # a whole run: "best" keeps the window with the most read support
+  best <- suppressMessages(read_calls(d, "viloca", sample = "v"))
+  expect_equal(nrow(best), 2)
+  expect_equal(best$start, c(1L, 1L))   # 300 reads vs 120 in window 21-60
+
+  all <- read_calls(d, "viloca", window = "all", sample = "v")
+  expect_equal(nrow(all), 4)
+  expect_equal(all$start, c(1L, 1L, 21L, 21L))
+  expect_false(anyDuplicated(all$haplotype) > 0)
+  # frequencies stay relative within each window
+  expect_equal(as.vector(tapply(all$frequency, all$start, sum)), c(1, 1))
+
+  wins <- caller_windows(d)
+  expect_equal(wins$start, c(1L, 21L))
+  expect_equal(wins$haplotypes, c(2L, 2L))
+  expect_equal(wins$reads, c(300, 120))
+})
+
+test_that("a directory with no window files, and bad headers, are rejected", {
+  expect_error(read_calls(tempdir(), "viloca"), "reads-support")
+  bad <- tempfile(fileext = ".fas")
+  writeLines(c(">hap0", "ACGT"), bad)
+  expect_error(read_calls(bad, "viloca"), "ave_reads")
+})
+
+test_that("recommendations include VILOCA for long reads and counting", {
+  av <- c("cliquesnv", "predicthaplo", "shorah", "viloca")
+  expect_equal(recommend_caller(0.02, available = av)$caller, "predicthaplo")
+  expect_equal(recommend_caller(0.02, reads = "long", available = av)$caller,
+               "viloca")
+  expect_equal(recommend_caller(0.02, goal = "count", available = av)$caller,
+               "viloca")
+  # falls back to ShoRAH for counting when VILOCA is not installed
+  expect_equal(recommend_caller(0.02, goal = "count",
+                                available = setdiff(av, "viloca"))$caller,
+               "shorah")
+  expect_match(recommend_caller(0.02, reads = "long", available = av)$reason,
+               "Fuhrmann")
+})

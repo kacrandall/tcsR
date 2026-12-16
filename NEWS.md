@@ -1,5 +1,21 @@
 # tcsR (development)
 
+* VILOCA (Fuhrmann et al. 2024) joins the haplotype callers:
+  `call_haplotypes(caller = "viloca")`, `read_calls(caller = "viloca")` and
+  `available_callers()`. It supersedes ShoRAH from the same group, uses the
+  per-base quality scores and variational inference, and is the only caller
+  here benchmarked on PacBio and Oxford Nanopore reads. `call_haplotypes()`
+  takes `reads` ("short" or "long", which also sets VILOCA's default window
+  size), `window_size`, `insert_bed` for primer tiling and `mode`.
+* `recommend_caller()` takes `reads`, and recommends VILOCA for long reads
+  and for `goal = "count"`.
+* Window-based callers no longer silently use their first window.
+  `read_calls()` takes several window files or a run's output directory,
+  with `window = "best"` (the window with the most read support, used by
+  `call_haplotypes()`) or `window = "all"`. The new `caller_windows()` lists
+  a run's windows with their regions, haplotype counts and read support.
+  Frequencies are normalised within each window, not across windows.
+
 * `tcs()` now handles whole-genome alignments. It failed on alignments longer
   than about 5,000 sites ("variable names are limited to 10000 bytes"), and
   compared haplotypes over every site. Haplotype collapsing, distances and

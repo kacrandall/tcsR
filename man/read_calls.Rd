@@ -6,19 +6,24 @@
 \usage{
 read_calls(
   file,
-  caller = c("cliquesnv", "predicthaplo", "shorah", "fasta"),
+  caller = c("cliquesnv", "predicthaplo", "shorah", "viloca", "fasta"),
   min_posterior = 0.9,
-  sample = sub("\\\\.[^.]*$", "", basename(file))
+  window = c("best", "all"),
+  sample = NULL
 )
 }
 \arguments{
-\item{file}{Output file.}
+\item{file}{Output file, or for the window-based callers several files or
+a directory holding them.}
 
 \item{caller}{One of the formats above.}
 
-\item{min_posterior}{ShoRAH posterior threshold.}
+\item{min_posterior}{ShoRAH and VILOCA posterior threshold.}
 
-\item{sample}{Sample name.}
+\item{window}{With several window files, \code{"best"} (default) keeps only the
+window with the most read support, and \code{"all"} keeps every window.}
+
+\item{sample}{Sample name; defaults to the first file's name.}
 }
 \value{
 An \code{ngs_haplotypes} data frame.
@@ -33,9 +38,12 @@ done outside R. Supported formats:
 \verb{>sample_id_frequency} (extended) headers.
 \item \code{"predicthaplo"}: \code{.fas} output with \verb{;Freq:} comment lines. The file
 name \verb{prefix<start>_<end>.fas} gives the reference region.
-\item \code{"shorah"}: a \verb{w-<chrom>-<start>-<end>.reads-support.fas} window file;
-haplotypes with posterior at least \code{min_posterior} are kept, weighted by
-\code{ave_reads}.
+\item \code{"shorah"} and \code{"viloca"}: \verb{w-<chrom>-<start>-<end>.reads-support.fas}
+window files, which share one format; haplotypes with posterior at least
+\code{min_posterior} are kept, weighted by \code{ave_reads}. Both callers write one
+such file per window, so \code{file} may also be several files or the output
+directory to search (VILOCA puts them in \verb{haplotypes/}), and \code{window}
+says which windows to keep.
 \item \code{"fasta"}: any FASTA whose headers end in a frequency or count,
 e.g. \verb{>hap1_0.25}, \verb{>hap1_25\%}, \verb{>hap1 freq=0.25} or \verb{>hap1;size=120}.
 }

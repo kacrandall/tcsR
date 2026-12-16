@@ -13,7 +13,12 @@ call_haplotypes(
   min_freq = 0.01,
   threads = 1L,
   goal = c("accuracy", "count"),
-  region = NULL
+  reads = c("short", "long"),
+  region = NULL,
+  window = c("best", "all"),
+  window_size = NULL,
+  insert_bed = NULL,
+  mode = "use_quality_scores"
 )
 }
 \arguments{
@@ -21,8 +26,8 @@ call_haplotypes(
 
 \item{reference}{Reference FASTA used for mapping.}
 
-\item{caller}{\code{"auto"}, or one or more of \code{"cliquesnv"}, \code{"predicthaplo"}
-and \code{"shorah"}.}
+\item{caller}{\code{"auto"}, or one or more of \code{"cliquesnv"}, \code{"predicthaplo"},
+\code{"shorah"} and \code{"viloca"}.}
 
 \item{sample}{Sample name stored with the calls.}
 
@@ -30,12 +35,29 @@ and \code{"shorah"}.}
 
 \item{min_freq}{Minimum haplotype frequency to report.}
 
-\item{threads}{Number of threads (CliqueSNV).}
+\item{threads}{Number of threads (CliqueSNV, VILOCA).}
 
 \item{goal}{Passed to \code{\link[=recommend_caller]{recommend_caller()}} when \code{caller = "auto"}.}
 
+\item{reads}{\code{"short"} or \code{"long"}; passed to \code{\link[=recommend_caller]{recommend_caller()}} when
+\code{caller = "auto"}, and sets VILOCA's default window size.}
+
 \item{region}{Optional \code{c(start, end)} reference positions (1-based,
 inclusive) to reconstruct.}
+
+\item{window}{\code{"best"} (default) or \code{"all"}, for the window-based callers
+(ShoRAH, VILOCA).}
+
+\item{window_size}{VILOCA's window size (\code{-w}), roughly the read length
+and the length of the haplotypes produced. Defaults to 201 for short
+reads and 1000 for long reads.}
+
+\item{insert_bed}{Optional BED file of amplicon inserts for VILOCA's
+primer tiling mode (\code{-z}); recommended when the primer scheme is known.}
+
+\item{mode}{VILOCA inference mode: \code{"use_quality_scores"} (default),
+\code{"learn_error_params"} when the quality scores are not trustworthy, or
+\code{"shorah"}.}
 }
 \value{
 An \code{ngs_haplotypes} object (a data frame with \code{sample},
@@ -47,4 +69,11 @@ Runs a viral haplotype caller on a BAM file and returns the reconstructed
 haplotypes with their within-sample frequencies. With \code{caller = "auto"},
 read-based diversity is estimated first and \code{\link[=recommend_caller]{recommend_caller()}} picks the
 caller. Several callers can be given to compare them on the same sample.
+}
+\details{
+ShoRAH and VILOCA reconstruct haplotypes window by window along the
+genome. \code{window = "best"} keeps the single window with the most read
+support, which gives one alignable set of haplotypes for \code{\link[=tcs]{tcs()}};
+\code{window = "all"} returns every window, with its reference \code{start} and
+\code{end}, for picking a region yourself (see \code{\link[=caller_windows]{caller_windows()}}).
 }
