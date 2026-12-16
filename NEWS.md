@@ -1,14 +1,18 @@
 # tcsR (development)
 
+* New validation against the original TCS 1.21 program
+  (`inst/validation/tcs121/`): a headless runner for `TCS1.21.jar` and
+  `compare_tcs121.R`, which compares connection limits, haplotypes and
+  networks on the three published alignments. The limits and haplotype sets
+  agree on all three. The 74 vs 77-step difference at 29,903 sites comes
+  from TCS 1.21's 2,000-step numerical integration, not from its `b = 3`.
+* `parsimony_limit()` no longer fails for `b > 2`: the likelihood is now
+  integrated only where Equation 6 is positive.
 * `tcs()` gains `b`, the number of alternative states per site in the
   connection-limit equation of Templeton et al. (1992). `b = 2` (the
-  default) follows *pegas* and *haplotypes*; `b = 3` is TCS 1.21's value.
-  `parsimony_limit(L, b = 3)` used to fail: the last factor of Equation 6
-  stops being a probability above q = 0.634 when b * r = 3, so the Pitman
-  estimator returned `NaN`. Equation 7's posterior is now taken over the
-  region where Equation 6 is defined. In practice the limit is almost
-  insensitive to `b` (identical at 485 to 29,903 sites; the parsimony
-  probability moves in the sixth decimal).
+  default) follows *pegas* and *haplotypes*; `b = 3` is what TCS 1.21
+  hard-codes. The limit is almost insensitive to it: identical from 100 to
+  29,903 sites, with the parsimony probability moving in the sixth decimal.
 * New `simulate_reads()` and `score_calls()`: draw sequencing reads from a
   known haplotype set and score a caller's output against that truth, so the
   NGS path can be measured end to end rather than only at its parsers.

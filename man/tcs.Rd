@@ -33,11 +33,14 @@ character matrix or an \code{ape::DNAbin} object.}
 \item{b}{Number of alternative states per site in Equations 6-8 of
 Templeton, Crandall and Sing (1992), which set the connection limit.
 \code{b = 2} (the default) follows \emph{pegas} and \emph{haplotypes}; \code{b = 3} is what
-TCS 1.21 (Clement, Posada and Crandall 2000) uses, and is the value to
-pass when reproducing a published TCS analysis. The choice matters: it
-changes the limit by a few steps on short alignments and by several on
-long ones (see \code{\link[=parsimony_limit]{parsimony_limit()}} and the comparison in
-the validation report, \code{inst/validation/validation_report.Rmd}).}
+TCS 1.21 (Clement, Posada and Crandall 2000) hard-codes. The limit is
+almost insensitive to the choice: it is identical for \code{b = 2} and
+\code{b = 3} from 100 to 29,903 sites, and the parsimony probability moves
+only in the sixth decimal. The argument is here to make the convention
+explicit, not because it changes results (see \code{\link[=parsimony_limit]{parsimony_limit()}} and
+\code{inst/validation/tcs121/RESULTS.md}, which traces the 74-against-77-step
+difference with TCS 1.21 at 29,903 sites to that program's 2,000-point
+numerical integration rather than to \code{b}).}
 
 \item{connect_all}{If \code{TRUE}, networks that remain separate at the
 connection limit are still joined, through their closest haplotypes, so

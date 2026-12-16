@@ -1,0 +1,19 @@
+"dataset","gaps","program","sites","limit","haplotypes","networks","intermediates","total_steps","loops","same_haplotypes","path_agreement","path_agreement_connected","isomorphic"
+"A_alacalufi_16S","missing","TCS 1.21",496,9,12,1,1,12,0,TRUE,NA,NA,NA
+"A_alacalufi_16S","missing","tcsR default (b = 2)",496,9,12,1,1,12,0,TRUE,1,1,TRUE
+"A_alacalufi_16S","missing","tcsR (limit = TCS 1.21)",496,9,12,1,1,12,0,TRUE,1,1,TRUE
+"HIV_LA_env","missing","TCS 1.21",939,13,124,30,192,292,6,TRUE,NA,NA,NA
+"HIV_LA_env","missing","tcsR default (b = 2)",939,13,124,30,229,337,14,TRUE,0.910569105691057,0.633727175080559,FALSE
+"HIV_LA_env","missing","tcsR (limit = TCS 1.21)",939,13,124,30,229,337,14,TRUE,0.910569105691057,0.633727175080559,FALSE
+"Orconectes_cave_16S","missing","TCS 1.21",485,9,70,4,37,110,7,TRUE,NA,NA,NA
+"Orconectes_cave_16S","missing","tcsR default (b = 2)",485,9,70,4,44,119,9,TRUE,0.946997929606625,0.913688469318948,FALSE
+"Orconectes_cave_16S","missing","tcsR (limit = TCS 1.21)",485,9,70,4,44,119,9,TRUE,0.946997929606625,0.913688469318948,FALSE
+"A_alacalufi_16S","fifth","TCS 1.21",496,9,15,1,3,17,0,TRUE,NA,NA,NA
+"A_alacalufi_16S","fifth","tcsR default (b = 2)",496,9,15,1,3,17,0,TRUE,1,1,TRUE
+"A_alacalufi_16S","fifth","tcsR (limit = TCS 1.21)",496,9,15,1,3,17,0,TRUE,1,1,TRUE
+"HIV_LA_env","fifth","TCS 1.21",939,13,124,35,193,287,5,TRUE,NA,NA,NA
+"HIV_LA_env","fifth","tcsR default (b = 2)",939,13,124,35,191,286,6,TRUE,0.983215316024128,0.885612153708668,FALSE
+"HIV_LA_env","fifth","tcsR (limit = TCS 1.21)",939,13,124,35,191,286,6,TRUE,0.983215316024128,0.885612153708668,FALSE
+"Orconectes_cave_16S","fifth","TCS 1.21",485,9,70,4,43,115,6,TRUE,NA,NA,NA
+"Orconectes_cave_16S","fifth","tcsR default (b = 2)",485,9,70,4,50,124,8,TRUE,0.946997929606625,0.913688469318948,FALSE
+"Orconectes_cave_16S","fifth","tcsR (limit = TCS 1.21)",485,9,70,4,50,124,8,TRUE,0.946997929606625,0.913688469318948,FALSE
