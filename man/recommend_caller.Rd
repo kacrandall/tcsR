@@ -7,6 +7,7 @@
 recommend_caller(
   diversity,
   goal = c("accuracy", "count"),
+  reads = c("short", "long"),
   thresholds = c(low = 0.005, high = 0.05),
   available = available_callers()
 )
@@ -18,6 +19,9 @@ recommend_caller(
 sequences and frequencies, or \code{"count"} to recover as many haplotypes as
 possible.}
 
+\item{reads}{\code{"short"} (default) for Illumina data, or \code{"long"} for PacBio
+or Oxford Nanopore data.}
+
 \item{thresholds}{Named numeric vector with \code{low} and \code{high} pi cut-offs.}
 
 \item{available}{Callers that are installed; defaults to those found.}
@@ -26,21 +30,33 @@ possible.}
 A list with \code{caller}, \code{level} and \code{reason}.
 }
 \description{
-Chooses a caller from the read-based diversity of a sample, following
-Eliseev, Gibson et al. (2020). CliqueSNV was most accurate at low
-diversity. PredictHaplo gave the best precision, recall and UniFrac
-distance across HIV-1-like intra-host diversity, with CliqueSNV close
-behind. All callers underestimated the number of haplotypes at high
-diversity, and ShoRAH came closest to the true number, so it is suggested
-when the goal is counting or finding rare haplotypes.
+Chooses a caller from the read-based diversity of a sample and the
+sequencing platform, following Eliseev, Gibson et al. (2020) for the
+short-read callers and Fuhrmann et al. (2024) for VILOCA.
 }
 \details{
+For short reads, CliqueSNV was most accurate at low diversity.
+PredictHaplo gave the best precision, recall and UniFrac distance across
+HIV-1-like intra-host diversity, with CliqueSNV close behind. All callers
+underestimated the number of haplotypes at high diversity, and ShoRAH came
+closest to the true number. VILOCA, which supersedes ShoRAH and uses the
+per-base quality scores, recovered more mutations at higher precision than
+ShoRAH on short reads and was far ahead of every other method on PacBio
+and Oxford Nanopore data, so it is the recommendation for long reads and
+when the goal is counting or finding rare haplotypes.
+
 The cut-offs that turn the paper's mutation-rate scenarios into
 read-based diversity (pi) are provisional and are arguments so they can be
-calibrated.
+calibrated. VILOCA was not part of Eliseev et al. (2020), so its place in
+the ordering rests on its own benchmark.
 }
 \references{
 Eliseev A, Gibson KM, et al. (2020) Evaluation of haplotype
 callers for next-generation sequencing of viruses. Infection, Genetics
 and Evolution 82:104277.
+
+Fuhrmann L, Langer B, Topolsky I, Beerenwinkel N (2024) VILOCA:
+sequencing quality-aware viral haplotype reconstruction and mutation
+calling for short-read and long-read data. NAR Genomics and
+Bioinformatics 6:lqae152.
 }

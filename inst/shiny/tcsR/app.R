@@ -44,7 +44,7 @@ ui <- bslib::page_navbar(
         conditionalPanel(
           "input.source == 'calls'",
           fileInput("call_files", "Caller output, one file per sample", multiple = TRUE),
-          selectInput("caller", "Format", c("cliquesnv", "predicthaplo", "shorah", "fasta")),
+          selectInput("caller", "Format", c("cliquesnv", "predicthaplo", "shorah", "viloca", "fasta")),
           radioButtons("weight", "Weights", c("Frequency (each sample sums to 1)" = "frequency",
                                               "Reads" = "reads"))),
         tags$hr(),
@@ -218,9 +218,14 @@ server <- function(input, output, session) {
       } else {
         req(input$call_files)
         fl <- input$call_files
-        calls <- lapply(seq_len(nrow(fl)), function(i)
-          read_calls(fl$datapath[i], caller = input$caller,
-                     sample = sub("\\.[^.]*$", "", fl$name[i])))
+        calls <- lapply(seq_len(nrow(fl)), function(i) {
+          # keep the uploaded name: window callers take the region from it
+          named <- file.path(tempfile("upload"), fl$name[i])
+          dir.create(dirname(named), showWarnings = FALSE, recursive = TRUE)
+          file.copy(fl$datapath[i], named)
+          read_calls(named, caller = input$caller,
+                     sample = sub("\\.[^.]*$", "", fl$name[i]))
+        })
         input_calls(calls, metadata = md, weight = input$weight)
       }
     }, error = function(e) e)

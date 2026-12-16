@@ -6,3 +6,5 @@
 * `cliquesnv.fasta`, `ph_1_40.fas`, `w-ref-1-40.reads-support.fas`: small
   hand-made files in the output formats of CliqueSNV, PredictHaplo and ShoRAH,
   used in the tests.
+* `viloca/`: two hand-made VILOCA window files (same format as ShoRAH's
+  support files), used to test reading a multi-window run.

@@ -14,12 +14,20 @@ give positions in reference-genome coordinates.}
 }
 \value{
 A data frame with one row per site that changes more than once:
-\code{site}, number of \code{changes}, the \code{changes} themselves and the links
-they are on.
+\code{site}, number of \code{changes}, the \code{changes} themselves, the links they
+are on and \code{loop_only}.
 }
 \description{
 Sites that change on more than one link of the network. With no
 recombination, these are parallel or reverse mutations (homoplasies);
 many homoplasies clustered along the sequence can point to recombination
 (see \code{\link[=recombination_test]{recombination_test()}}).
+}
+\details{
+A loop in the network is drawn because the data allow more than one
+path, so every site that changes along the loop changes on both sides of
+it, and it is not known which of those sites is the homoplastic one.
+Such sites are marked \code{loop_only}: all their changes lie on links that
+are part of a loop. Sites with changes outside loops are homoplastic on
+every resolution of the network.
 }

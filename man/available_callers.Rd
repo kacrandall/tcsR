@@ -12,6 +12,6 @@ Character vector of available caller names.
 \description{
 CliqueSNV is a Java jar: set \code{options(tcsR.cliquesnv_jar = "/path/clique-snv.jar")}
 or the \code{TCSR_CLIQUESNV_JAR} environment variable, or put a \code{cliquesnv}
-launcher on the \code{PATH} (as Bioconda does). PredictHaplo and ShoRAH are
-looked up on the \code{PATH}.
+launcher on the \code{PATH} (as Bioconda does). PredictHaplo, ShoRAH and VILOCA
+are looked up on the \code{PATH}.
 }

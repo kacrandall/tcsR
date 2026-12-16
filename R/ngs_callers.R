@@ -1,42 +1,59 @@
 #' Recommend a haplotype caller
 #'
-#' Chooses a caller from the read-based diversity of a sample, following
-#' Eliseev, Gibson et al. (2020). CliqueSNV was most accurate at low
-#' diversity. PredictHaplo gave the best precision, recall and UniFrac
-#' distance across HIV-1-like intra-host diversity, with CliqueSNV close
-#' behind. All callers underestimated the number of haplotypes at high
-#' diversity, and ShoRAH came closest to the true number, so it is suggested
+#' Chooses a caller from the read-based diversity of a sample and the
+#' sequencing platform, following Eliseev, Gibson et al. (2020) for the
+#' short-read callers and Fuhrmann et al. (2024) for VILOCA.
+#'
+#' For short reads, CliqueSNV was most accurate at low diversity.
+#' PredictHaplo gave the best precision, recall and UniFrac distance across
+#' HIV-1-like intra-host diversity, with CliqueSNV close behind. All callers
+#' underestimated the number of haplotypes at high diversity, and ShoRAH came
+#' closest to the true number. VILOCA, which supersedes ShoRAH and uses the
+#' per-base quality scores, recovered more mutations at higher precision than
+#' ShoRAH on short reads and was far ahead of every other method on PacBio
+#' and Oxford Nanopore data, so it is the recommendation for long reads and
 #' when the goal is counting or finding rare haplotypes.
 #'
 #' The cut-offs that turn the paper's mutation-rate scenarios into
 #' read-based diversity (pi) are provisional and are arguments so they can be
-#' calibrated.
+#' calibrated. VILOCA was not part of Eliseev et al. (2020), so its place in
+#' the ordering rests on its own benchmark.
 #'
 #' @param diversity A [read_diversity()] result or a number (pi).
 #' @param goal `"accuracy"` (default) for the most reliable haplotype
 #'   sequences and frequencies, or `"count"` to recover as many haplotypes as
 #'   possible.
+#' @param reads `"short"` (default) for Illumina data, or `"long"` for PacBio
+#'   or Oxford Nanopore data.
 #' @param thresholds Named numeric vector with `low` and `high` pi cut-offs.
 #' @param available Callers that are installed; defaults to those found.
 #' @return A list with `caller`, `level` and `reason`.
 #' @references Eliseev A, Gibson KM, et al. (2020) Evaluation of haplotype
 #'   callers for next-generation sequencing of viruses. Infection, Genetics
 #'   and Evolution 82:104277.
+#'
+#'   Fuhrmann L, Langer B, Topolsky I, Beerenwinkel N (2024) VILOCA:
+#'   sequencing quality-aware viral haplotype reconstruction and mutation
+#'   calling for short-read and long-read data. NAR Genomics and
+#'   Bioinformatics 6:lqae152.
 #' @export
 recommend_caller <- function(diversity, goal = c("accuracy", "count"),
+                             reads = c("short", "long"),
                              thresholds = c(low = 0.005, high = 0.05),
                              available = available_callers()) {
   goal <- match.arg(goal)
+  reads <- match.arg(reads)
   pi <- if (inherits(diversity, "read_diversity")) diversity$pi else diversity
   level <- if (is.na(pi)) "unknown" else if (pi < thresholds[["low"]]) "low"
            else if (pi <= thresholds[["high"]]) "moderate" else "high"
   pref <- switch(
     level,
-    low = c("cliquesnv", "predicthaplo", "shorah"),
-    moderate = c("predicthaplo", "cliquesnv", "shorah"),
-    high = c("predicthaplo", "cliquesnv", "shorah"),
-    unknown = c("predicthaplo", "cliquesnv", "shorah"))
-  if (goal == "count") pref <- c("shorah", setdiff(pref, "shorah"))
+    low = c("cliquesnv", "predicthaplo", "viloca", "shorah"),
+    moderate = c("predicthaplo", "cliquesnv", "viloca", "shorah"),
+    high = c("predicthaplo", "cliquesnv", "viloca", "shorah"),
+    unknown = c("predicthaplo", "cliquesnv", "viloca", "shorah"))
+  if (goal == "count") pref <- c("viloca", "shorah", setdiff(pref, c("viloca", "shorah")))
+  if (reads == "long") pref <- c("viloca", setdiff(pref, "viloca"))
   pick <- pref[pref %in% available]
   caller <- if (length(pick)) pick[1] else pref[1]
   reason <- switch(
@@ -46,7 +63,10 @@ recommend_caller <- function(diversity, goal = c("accuracy", "count"),
     high = "high diversity: every caller lost accuracy and underestimated haplotype numbers in Eliseev et al. (2020); treat results with caution",
     unknown = "diversity unknown; using the best overall caller")
   if (goal == "count") {
-    reason <- paste0(reason, "; goal is counting haplotypes, and ShoRAH came closest to the true number")
+    reason <- paste0(reason, "; goal is counting haplotypes, and VILOCA and ShoRAH came closest to the true number")
+  }
+  if (reads == "long") {
+    reason <- paste0(reason, "; reads are long, and VILOCA is the only caller here benchmarked on PacBio and Nanopore data (Fuhrmann et al. 2024)")
   }
   if (!length(pick)) {
     reason <- paste0(reason, ". None of the callers is installed")
@@ -61,8 +81,8 @@ recommend_caller <- function(diversity, goal = c("accuracy", "count"),
 #'
 #' CliqueSNV is a Java jar: set `options(tcsR.cliquesnv_jar = "/path/clique-snv.jar")`
 #' or the `TCSR_CLIQUESNV_JAR` environment variable, or put a `cliquesnv`
-#' launcher on the `PATH` (as Bioconda does). PredictHaplo and ShoRAH are
-#' looked up on the `PATH`.
+#' launcher on the `PATH` (as Bioconda does). PredictHaplo, ShoRAH and VILOCA
+#' are looked up on the `PATH`.
 #'
 #' @return Character vector of available caller names.
 #' @export
@@ -71,6 +91,7 @@ available_callers <- function() {
   if (nzchar(.cliquesnv_cmd()[1])) out <- c(out, "cliquesnv")
   if (nzchar(Sys.which("predicthaplo"))) out <- c(out, "predicthaplo")
   if (nzchar(Sys.which("shorah"))) out <- c(out, "shorah")
+  if (nzchar(Sys.which("viloca"))) out <- c(out, "viloca")
   out
 }
 
@@ -92,17 +113,35 @@ available_callers <- function() {
 #' read-based diversity is estimated first and [recommend_caller()] picks the
 #' caller. Several callers can be given to compare them on the same sample.
 #'
+#' ShoRAH and VILOCA reconstruct haplotypes window by window along the
+#' genome. `window = "best"` keeps the single window with the most read
+#' support, which gives one alignable set of haplotypes for [tcs()];
+#' `window = "all"` returns every window, with its reference `start` and
+#' `end`, for picking a region yourself (see [caller_windows()]).
+#'
 #' @param bam Sorted, indexed BAM file (see [map_reads()]).
 #' @param reference Reference FASTA used for mapping.
-#' @param caller `"auto"`, or one or more of `"cliquesnv"`, `"predicthaplo"`
-#'   and `"shorah"`.
+#' @param caller `"auto"`, or one or more of `"cliquesnv"`, `"predicthaplo"`,
+#'   `"shorah"` and `"viloca"`.
 #' @param sample Sample name stored with the calls.
 #' @param out_dir Working directory for caller output.
 #' @param min_freq Minimum haplotype frequency to report.
-#' @param threads Number of threads (CliqueSNV).
+#' @param threads Number of threads (CliqueSNV, VILOCA).
 #' @param goal Passed to [recommend_caller()] when `caller = "auto"`.
+#' @param reads `"short"` or `"long"`; passed to [recommend_caller()] when
+#'   `caller = "auto"`, and sets VILOCA's default window size.
 #' @param region Optional `c(start, end)` reference positions (1-based,
 #'   inclusive) to reconstruct.
+#' @param window `"best"` (default) or `"all"`, for the window-based callers
+#'   (ShoRAH, VILOCA).
+#' @param window_size VILOCA's window size (`-w`), roughly the read length
+#'   and the length of the haplotypes produced. Defaults to 201 for short
+#'   reads and 1000 for long reads.
+#' @param insert_bed Optional BED file of amplicon inserts for VILOCA's
+#'   primer tiling mode (`-z`); recommended when the primer scheme is known.
+#' @param mode VILOCA inference mode: `"use_quality_scores"` (default),
+#'   `"learn_error_params"` when the quality scores are not trustworthy, or
+#'   `"shorah"`.
 #' @return An `ngs_haplotypes` object (a data frame with `sample`,
 #'   `haplotype`, `frequency`, `start`, `end`, `sequence`, `caller`), or a
 #'   list of them when several callers are run.
@@ -111,17 +150,25 @@ call_haplotypes <- function(bam, reference, caller = "auto",
                             sample = sub("\\.bam$", "", basename(bam)),
                             out_dir = file.path(tempdir(), sample),
                             min_freq = 0.01, threads = 1L,
-                            goal = c("accuracy", "count"), region = NULL) {
+                            goal = c("accuracy", "count"),
+                            reads = c("short", "long"), region = NULL,
+                            window = c("best", "all"), window_size = NULL,
+                            insert_bed = NULL, mode = "use_quality_scores") {
   goal <- match.arg(goal)
+  reads <- match.arg(reads)
+  window <- match.arg(window)
   dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
   rec <- NULL
   if (identical(caller, "auto")) {
-    rec <- recommend_caller(read_diversity(bam, reference), goal = goal)
+    rec <- recommend_caller(read_diversity(bam, reference), goal = goal,
+                            reads = reads)
     message("Using ", rec$caller, ": ", rec$reason)
     caller <- rec$caller
   }
-  caller <- match.arg(caller, c("cliquesnv", "predicthaplo", "shorah"),
+  caller <- match.arg(caller,
+                      c("cliquesnv", "predicthaplo", "shorah", "viloca"),
                       several.ok = TRUE)
+  if (is.null(window_size)) window_size <- if (reads == "long") 1000L else 201L
   res <- lapply(caller, function(cl) {
     od <- file.path(out_dir, cl)
     dir.create(od, showWarnings = FALSE, recursive = TRUE)
@@ -129,9 +176,16 @@ call_haplotypes <- function(bam, reference, caller = "auto",
       cl,
       cliquesnv = .run_cliquesnv(bam, od, min_freq, threads, region),
       predicthaplo = .run_predicthaplo(bam, reference, od, region),
-      shorah = .run_shorah(bam, reference, od))
+      shorah = .run_shorah(bam, reference, od, window),
+      viloca = .run_viloca(bam, reference, od, region, window, window_size,
+                           insert_bed, mode, threads))
     calls <- calls[calls$frequency >= min_freq, , drop = FALSE]
-    calls$frequency <- calls$frequency / sum(calls$frequency)
+    if (!nrow(calls)) stop(cl, " reported no haplotype above min_freq = ",
+                           min_freq, call. = FALSE)
+    # frequencies are relative within a window, so renormalise window by window
+    grp <- paste(calls$start, calls$end)
+    calls$frequency <- unsplit(lapply(split(calls$frequency, grp),
+                                     function(f) f / sum(f)), grp)
     calls$sample <- sample
     attr(calls, "recommendation") <- rec
     .as_ngs(calls)
@@ -172,14 +226,48 @@ call_haplotypes <- function(bam, reference, caller = "auto",
   read_calls(fas[1], "predicthaplo")
 }
 
-.run_shorah <- function(bam, reference, out_dir) {
+.run_shorah <- function(bam, reference, out_dir, window = "best") {
   sh <- .need_tool("shorah")
   .run(sh, c("amplicon", "-b", normalizePath(bam), "-f",
              normalizePath(reference)), wd = out_dir)
-  sup <- list.files(out_dir, pattern = "reads-support\\.fas$",
-                    full.names = TRUE, recursive = TRUE)
+  sup <- .support_files(out_dir)
   if (!length(sup)) stop("ShoRAH produced no support file in ", out_dir)
-  read_calls(sup[1], "shorah")
+  read_calls(sup, "shorah", window = window)
+}
+
+.run_viloca <- function(bam, reference, out_dir, region = NULL,
+                        window = "best", window_size = 201L,
+                        insert_bed = NULL, mode = "use_quality_scores",
+                        threads = 1L) {
+  vl <- .need_tool("viloca")
+  mode <- match.arg(mode, c("use_quality_scores", "learn_error_params",
+                            "shorah"))
+  args <- c("run", "-b", normalizePath(bam), "-f", normalizePath(reference),
+            "-w", window_size, "--mode", mode, "-t", threads)
+  if (!is.null(insert_bed)) {
+    args <- c(args, "-z", normalizePath(insert_bed))
+  }
+  if (!is.null(region)) {
+    args <- c(args, "-r", sprintf("%s:%d-%d", .reference_name(reference),
+                                  region[1], region[2]))
+  }
+  .run(vl, args, wd = out_dir)
+  sup <- .support_files(out_dir)
+  if (!length(sup)) stop("VILOCA produced no haplotypes in ", out_dir)
+  read_calls(sup, "viloca", window = window)
+}
+
+# first sequence name in a FASTA, as VILOCA's -r needs chrom:start-stop
+.reference_name <- function(reference) {
+  hdr <- grep("^>", readLines(reference, warn = FALSE), value = TRUE)
+  if (!length(hdr)) stop("no FASTA records in ", reference, call. = FALSE)
+  sub("\\s.*$", "", sub("^>", "", hdr[1]))
+}
+
+# per-window haplotype files written by ShoRAH and VILOCA
+.support_files <- function(out_dir) {
+  list.files(out_dir, pattern = "reads-support\\.fas$", full.names = TRUE,
+             recursive = TRUE)
 }
 
 #' Read haplotype caller output
@@ -191,27 +279,77 @@ call_haplotypes <- function(bam, reference, caller = "auto",
 #'   `>sample_id_frequency` (extended) headers.
 #' * `"predicthaplo"`: `.fas` output with `;Freq:` comment lines. The file
 #'   name `prefix<start>_<end>.fas` gives the reference region.
-#' * `"shorah"`: a `w-<chrom>-<start>-<end>.reads-support.fas` window file;
-#'   haplotypes with posterior at least `min_posterior` are kept, weighted by
-#'   `ave_reads`.
+#' * `"shorah"` and `"viloca"`: `w-<chrom>-<start>-<end>.reads-support.fas`
+#'   window files, which share one format; haplotypes with posterior at least
+#'   `min_posterior` are kept, weighted by `ave_reads`. Both callers write one
+#'   such file per window, so `file` may also be several files or the output
+#'   directory to search (VILOCA puts them in `haplotypes/`), and `window`
+#'   says which windows to keep.
 #' * `"fasta"`: any FASTA whose headers end in a frequency or count,
 #'   e.g. `>hap1_0.25`, `>hap1_25%`, `>hap1 freq=0.25` or `>hap1;size=120`.
 #'
-#' @param file Output file.
+#' @param file Output file, or for the window-based callers several files or
+#'   a directory holding them.
 #' @param caller One of the formats above.
-#' @param min_posterior ShoRAH posterior threshold.
-#' @param sample Sample name.
+#' @param min_posterior ShoRAH and VILOCA posterior threshold.
+#' @param window With several window files, `"best"` (default) keeps only the
+#'   window with the most read support, and `"all"` keeps every window.
+#' @param sample Sample name; defaults to the first file's name.
 #' @return An `ngs_haplotypes` data frame.
 #' @export
 read_calls <- function(file, caller = c("cliquesnv", "predicthaplo", "shorah",
-                                        "fasta"),
-                       min_posterior = 0.9,
-                       sample = sub("\\.[^.]*$", "", basename(file))) {
+                                        "viloca", "fasta"),
+                       min_posterior = 0.9, window = c("best", "all"),
+                       sample = NULL) {
   caller <- match.arg(caller)
+  window <- match.arg(window)
+  if (length(file) == 1L && dir.exists(file)) {
+    file <- .support_files(file)
+    if (!length(file)) {
+      stop("no '*.reads-support.fas' window files found", call. = FALSE)
+    }
+  }
+  if (is.null(sample)) sample <- sub("\\.[^.]*$", "", basename(file[1]))
+  if (length(file) > 1L) {
+    return(.read_window_calls(file, caller, min_posterior, window, sample))
+  }
+  .read_calls_one(file, caller, min_posterior, sample)
+}
+
+# haplotypes from the windows of a ShoRAH or VILOCA run
+.read_window_calls <- function(files, caller, min_posterior, window, sample) {
+  parts <- lapply(files, .read_calls_one, caller = caller,
+                  min_posterior = min_posterior, sample = sample)
+  keep <- vapply(parts, nrow, 1L) > 0L
+  support <- vapply(parts, function(p) attr(p, "support"), 0)[keep]
+  parts <- parts[keep]
+  if (!length(parts)) {
+    stop("no haplotype passed min_posterior = ", min_posterior, " in any of ",
+         length(files), " windows", call. = FALSE)
+  }
+  if (window == "best") {
+    best <- parts[[which.max(support)]]
+    if (length(parts) > 1L) {
+      message("Kept the window ", best$start[1], "-", best$end[1], " of ",
+              length(parts), " (most read support); use window = \"all\" ",
+              "for every window")
+    }
+    return(best)
+  }
+  out <- do.call(rbind, lapply(parts, as.data.frame))
+  out <- out[order(out$start, out$end), , drop = FALSE]
+  idx <- stats::ave(seq_len(nrow(out)), paste(out$start, out$end),
+                    FUN = seq_along)
+  out$haplotype <- make.unique(sprintf("%s_%s_h%d", sample, out$start, idx))
+  .as_ngs(out)
+}
+
+.read_calls_one <- function(file, caller, min_posterior, sample) {
   recs <- .read_fasta_records(file)
   hdr <- recs$header
   start <- NA_integer_
   end <- NA_integer_
+  support <- NULL
   if (caller == "cliquesnv") {
     freq <- suppressWarnings(as.numeric(sub("^.*_", "", hdr)))
   } else if (caller == "predicthaplo") {
@@ -219,12 +357,19 @@ read_calls <- function(file, caller = c("cliquesnv", "predicthaplo", "shorah",
     m <- regmatches(basename(file),
                     regexec("([0-9]+)_([0-9]+)\\.fas$", basename(file)))[[1]]
     if (length(m) == 3) { start <- as.integer(m[2]); end <- as.integer(m[3]) }
-  } else if (caller == "shorah") {
-    post <- as.numeric(sub(".*posterior=([0-9.eE+-]+).*", "\\1", hdr))
-    ave <- as.numeric(sub(".*ave_reads=([0-9.eE+-]+).*", "\\1", hdr))
+  } else if (caller == "shorah" || caller == "viloca") {
+    post <- suppressWarnings(
+      as.numeric(sub(".*posterior=([0-9.eE+-]+).*", "\\1", hdr)))
+    ave <- suppressWarnings(
+      as.numeric(sub(".*ave_reads=([0-9.eE+-]+).*", "\\1", hdr)))
+    if (anyNA(post) || anyNA(ave)) {
+      stop("could not read 'posterior=' and 'ave_reads=' from every header ",
+           "in ", file, call. = FALSE)
+    }
     keep <- post >= min_posterior
     recs <- recs[keep, , drop = FALSE]
     freq <- ave[keep]
+    support <- sum(ave[keep])
     hdr <- recs$header
     m <- regmatches(basename(file),
                     regexec("w-.*-([0-9]+)-([0-9]+)\\.reads-support",
@@ -239,15 +384,49 @@ read_calls <- function(file, caller = c("cliquesnv", "predicthaplo", "shorah",
     }
   }
   if (anyNA(freq)) stop("could not parse frequencies from ", file)
+  if (is.null(support)) support <- sum(freq)
   out <- data.frame(
-    sample = sample,
+    sample = rep(sample, length(freq)),
     haplotype = sprintf("%s_h%d", sample, seq_along(freq)),
-    frequency = freq / sum(freq),
+    frequency = if (length(freq)) freq / sum(freq) else numeric(0),
     start = start, end = end,
     sequence = toupper(recs$sequence),
     caller = caller,
     stringsAsFactors = FALSE)
-  .as_ngs(out)
+  out <- .as_ngs(out)
+  attr(out, "support") <- support
+  out
+}
+
+#' Windows of a ShoRAH or VILOCA run
+#'
+#' Lists the per-window haplotype files a window-based caller wrote, with the
+#' reference region each covers and its read support, so a window can be
+#' chosen before reading the calls with [read_calls()].
+#'
+#' @param dir Output directory of the run, or the window files themselves.
+#' @param caller `"viloca"` (default) or `"shorah"`; they share a format.
+#' @param min_posterior Posterior threshold, as in [read_calls()].
+#' @return A data frame with `file`, `start`, `end`, `haplotypes` and
+#'   `reads`, ordered by reference position.
+#' @export
+caller_windows <- function(dir, caller = c("viloca", "shorah"),
+                           min_posterior = 0.9) {
+  caller <- match.arg(caller)
+  files <- if (length(dir) == 1L && dir.exists(dir)) .support_files(dir) else dir
+  if (!length(files)) {
+    stop("no '*.reads-support.fas' window files found", call. = FALSE)
+  }
+  parts <- lapply(files, .read_calls_one, caller = caller,
+                  min_posterior = min_posterior, sample = "w")
+  out <- data.frame(
+    file = files,
+    start = vapply(parts, function(p) p$start[1], 1L),
+    end = vapply(parts, function(p) p$end[1], 1L),
+    haplotypes = vapply(parts, nrow, 1L),
+    reads = vapply(parts, function(p) attr(p, "support"), 0),
+    stringsAsFactors = FALSE)
+  out[order(out$start, out$end), , drop = FALSE]
 }
 
 .read_fasta_records <- function(file) {

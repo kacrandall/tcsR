@@ -48,7 +48,8 @@ columns \code{sample} and either \code{bam}, or \code{fastq1} (and optionally
 \item{reference}{Reference FASTA for mapping and calling.}
 
 \item{caller}{Haplotype caller: \code{"auto"} (chosen per sample from its read
-diversity) or one of \code{"cliquesnv"}, \code{"predicthaplo"}, \code{"shorah"}.}
+diversity) or one of \code{"cliquesnv"}, \code{"predicthaplo"}, \code{"shorah"},
+\code{"viloca"}.}
 
 \item{weight}{\code{"frequency"} (each sample weighs the same) or \code{"reads"}
 (frequencies times mean read depth).}
@@ -57,7 +58,8 @@ diversity) or one of \code{"cliquesnv"}, \code{"predicthaplo"}, \code{"shorah"}.
 
 \item{threads}{Threads for mapping and calling.}
 
-\item{...}{Passed to \code{\link[=call_haplotypes]{call_haplotypes()}} (e.g. \code{min_freq}, \code{goal}).}
+\item{...}{Passed to \code{\link[=call_haplotypes]{call_haplotypes()}} (e.g. \code{min_freq}, \code{goal},
+\code{reads}, \code{window}).}
 
 \item{calls}{For \code{input_calls()}: \code{ngs_haplotypes} objects (from
 \code{\link[=call_haplotypes]{call_haplotypes()}} or \code{\link[=read_calls]{read_calls()}}), or a list of them, for haplotype

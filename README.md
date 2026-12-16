@@ -7,9 +7,9 @@ Templeton, Crandall & Sing (1992) and the TCS program (Clement, Posada &
 Crandall 2000), and adds:
 
 * **Input** from aligned FASTA or NEXUS files, or from NGS reads through
-  read mapping and haplotype calling with CliqueSNV, PredictHaplo or
-  ShoRAH (chosen from the diversity of the reads), with haplotype
-  frequencies.
+  read mapping and haplotype calling with CliqueSNV, PredictHaplo,
+  ShoRAH or VILOCA (chosen from the diversity of the reads and the
+  sequencing platform), with haplotype frequencies.
 * **Networks** with the 95% parsimony limit or a relaxed mode that joins
   all data into one network, unsampled intermediates, pie charts or colour
   scales from any metadata column, a scale bar, interactive plots and
@@ -145,7 +145,7 @@ fails with current pandas and scikit-learn).
 
 The haplotype callers and mappers are external programs. Install the ones
 you need, for example with conda:
-`conda install -c bioconda minimap2 samtools cliquesnv predicthaplo shorah`.
+`conda install -c bioconda minimap2 samtools cliquesnv predicthaplo shorah viloca`.
 For a CliqueSNV jar, use `options(tcsR.cliquesnv_jar = "/path/clique-snv.jar")`.
 
 ```r
@@ -163,6 +163,14 @@ net <- tcs(inp$sequences, weights = inp$weights, pop = inp$pop)
 read_calls("snv_output/reads.fasta", "cliquesnv")
 read_calls("ph_1_2263.fas", "predicthaplo")
 read_calls("support/w-ref-1-2263.reads-support.fas", "shorah")
+
+# Long reads: VILOCA, the only caller here benchmarked on PacBio and Nanopore
+bam   <- map_reads("s1.fastq.gz", reference = "ref.fasta", preset = "map-ont")
+calls <- call_haplotypes(bam, "ref.fasta", caller = "viloca", reads = "long")
+
+# ShoRAH and VILOCA work window by window; the best-supported window is used
+caller_windows("viloca_out")                          # regions and read support
+read_calls("viloca_out", "viloca", window = "all")    # every window
 ```
 
 How `caller = "auto"` chooses, based on Eliseev, Gibson et al. (2020):
@@ -172,12 +180,23 @@ How `caller = "auto"` chooses, based on Eliseev, Gibson et al. (2020):
 | < 0.005 (low) | CliqueSNV | most accurate at low mutation rates |
 | 0.005-0.05 (HIV-1-like) | PredictHaplo, then CliqueSNV | best precision, recall and UniFrac |
 | > 0.05 (high) | PredictHaplo, with a warning | all callers lose accuracy |
-| `goal = "count"` | ShoRAH | closest to the true number of haplotypes |
+| `goal = "count"` | VILOCA, then ShoRAH | closest to the true number of haplotypes |
+| `reads = "long"` | VILOCA | the only caller benchmarked on PacBio and Nanopore reads |
 
 The pi cut-offs are provisional translations of the paper's mutation-rate
 scenarios and can be changed with `recommend_caller(thresholds = ...)`.
+VILOCA (Fuhrmann et al. 2024), which supersedes ShoRAH, was not in that
+comparison, so its place rests on its own benchmark: more mutations
+recovered at higher precision than ShoRAH on Illumina data, and 82% of true
+mutations at perfect precision on long reads, against 69% recall and 68%
+precision for the next-best method.
+
 PEHaplo and SAVAGE are not wrapped because they produce contigs without
-frequencies rather than full-length haplotypes.
+frequencies rather than full-length haplotypes. Jenever (O'Fallon et al.
+2024) is not wrapped either: it is a transformer trained on human
+Genome-in-a-Bottle samples that emits exactly two haplotypes per window, so
+it cannot recover a viral swarm of many haplotypes at different
+frequencies.
 
 ## Validation
 

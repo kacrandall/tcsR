@@ -16,8 +16,9 @@ library(tcsR)
 With NGS data the haplotypes are not observed directly: a haplotype caller
 reconstructs them, with their frequencies, from the reads of each sample.
 Which caller works best depends on the genetic diversity of the sample
-(Eliseev, Gibson et al. 2020), so tcsR measures diversity from the reads
-first and can pick the caller for you.
+(Eliseev, Gibson et al. 2020) and on the sequencing platform (Fuhrmann et
+al. 2024), so tcsR measures diversity from the reads first and can pick the
+caller for you.
 
 ## External programs
 
@@ -25,7 +26,7 @@ Mapping and calling use external programs. Install the ones you need, for
 example with conda:
 
 ```
-conda install -c bioconda minimap2 samtools cliquesnv predicthaplo shorah
+conda install -c bioconda minimap2 samtools cliquesnv predicthaplo shorah viloca
 ```
 
 `available_callers()` reports what tcsR can find. A CliqueSNV jar can be
@@ -47,10 +48,59 @@ calls <- call_haplotypes(bam, "ref.fasta", caller = "auto")
 | below 0.005 | CliqueSNV |
 | 0.005 to 0.05 | PredictHaplo, then CliqueSNV |
 | above 0.05 | PredictHaplo, with a warning |
-| `goal = "count"` | ShoRAH |
+| `goal = "count"` | VILOCA, then ShoRAH |
+| `reads = "long"` | VILOCA |
 
 The cut-offs are provisional and can be changed with
-`recommend_caller(thresholds = ...)`.
+`recommend_caller(thresholds = ...)`. VILOCA was not in the Eliseev et al.
+(2020) comparison, so its place rests on its own benchmark, where it
+recovered more mutations at higher precision than ShoRAH on Illumina data
+and clearly beat every other method on PacBio and Nanopore data.
+
+## Long reads and VILOCA
+
+VILOCA (Fuhrmann et al. 2024) supersedes ShoRAH from the same group. It
+clusters reads around their unobserved haplotypes with a Dirichlet process
+mixture model, uses the per-base quality scores, and fits the model by
+variational inference instead of sampling, which avoids the convergence
+problems the older callers hit on diverse samples. It is the only caller
+here benchmarked on PacBio and Oxford Nanopore reads.
+
+```{r, eval = FALSE}
+bam <- map_reads("s1.fastq.gz", reference = "ref.fasta", sample = "s1",
+                 preset = "map-ont")          # or "map-pb" for PacBio
+calls <- call_haplotypes(bam, "ref.fasta", caller = "viloca",
+                         reads = "long")      # window_size defaults to 1000
+
+# amplicon data: give the primer scheme, which VILOCA tiles on
+calls <- call_haplotypes(bam, "ref.fasta", caller = "viloca",
+                         insert_bed = "scheme.insert.bed")
+
+# quality scores you do not trust
+calls <- call_haplotypes(bam, "ref.fasta", caller = "viloca",
+                         mode = "learn_error_params")
+```
+
+With reads long enough to cover the whole genome, one window spans
+everything and the local haplotypes are whole-genome haplotypes.
+
+## Windows
+
+ShoRAH and VILOCA reconstruct haplotypes window by window, so a run leaves
+one file per window. A network needs one alignable set of sequences, so by
+default tcsR keeps the window with the most read support:
+
+```{r}
+d <- system.file("extdata", "calls", package = "tcsR")
+caller_windows(file.path(d, "viloca"))              # what the run produced
+read_calls(file.path(d, "viloca"), "viloca", sample = "V")        # best window
+read_calls(file.path(d, "viloca"), "viloca", window = "all", sample = "V")
+```
+
+`window = "all"` keeps every window, each with its reference `start` and
+`end` and its own frequencies; pick a region from those rather than feeding
+them all to `tcs()`, since haplotypes from different windows are not
+comparable. `call_haplotypes()` takes the same `window` argument.
 
 ## Many samples at once
 
@@ -70,9 +120,9 @@ plot(net, color_by = "sample")
 
 ## Reading caller output made elsewhere
 
-Output from CliqueSNV, PredictHaplo and ShoRAH can be read directly. The
-package includes three small hand-made files, one in each caller's format,
-treated here as three samples.
+Output from CliqueSNV, PredictHaplo, ShoRAH and VILOCA can be read
+directly. The package includes small hand-made files in each caller's
+format; three are treated here as three samples.
 
 ```{r}
 d <- system.file("extdata", "calls", package = "tcsR")
@@ -85,3 +135,14 @@ net <- tcs(inp)
 net
 plot(net, color_by = "sample")
 ```
+
+## References
+
+Eliseev A, Gibson KM, et al. (2020) Evaluation of haplotype callers for
+next-generation sequencing of viruses. *Infection, Genetics and Evolution*
+82:104277.
+
+Fuhrmann L, Langer B, Topolsky I, Beerenwinkel N (2024) VILOCA:
+sequencing quality-aware viral haplotype reconstruction and mutation
+calling for short-read and long-read data. *NAR Genomics and
+Bioinformatics* 6:lqae152.
