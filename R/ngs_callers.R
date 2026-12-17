@@ -251,7 +251,21 @@ call_haplotypes <- function(bam, reference, caller = "auto",
     args <- c(args, "-r", sprintf("%s:%d-%d", .reference_name(reference),
                                   region[1], region[2]))
   }
-  .run(vl, args, wd = out_dir)
+  # VILOCA's multi-process window step (b2w) can lose a race on the BAM file
+  # and stop with "b2w run not successful"; it succeeds on a second try, and
+  # always single-threaded, so retry once as is and then with one thread
+  tries <- c(threads, threads, 1L)
+  for (i in seq_along(tries)) {
+    args[which(args == "-t") + 1L] <- tries[i]
+    ok <- tryCatch({ .run(vl, args, wd = out_dir); TRUE },
+                   error = function(e) {
+                     if (i == length(tries)) stop(e)
+                     message("VILOCA failed (", conditionMessage(e),
+                             "); retrying with ", tries[i + 1L], " thread(s)")
+                     FALSE
+                   })
+    if (ok) break
+  }
   sup <- .support_files(out_dir)
   if (!length(sup)) stop("VILOCA produced no haplotypes in ", out_dir)
   read_calls(sup, "viloca", window = window)
@@ -389,9 +403,9 @@ read_calls <- function(file, caller = c("cliquesnv", "predicthaplo", "shorah",
     sample = rep(sample, length(freq)),
     haplotype = sprintf("%s_h%d", sample, seq_along(freq)),
     frequency = if (length(freq)) freq / sum(freq) else numeric(0),
-    start = start, end = end,
+    start = rep(start, length(freq)), end = rep(end, length(freq)),
     sequence = toupper(recs$sequence),
-    caller = caller,
+    caller = rep(caller, length(freq)),
     stringsAsFactors = FALSE)
   out <- .as_ngs(out)
   attr(out, "support") <- support

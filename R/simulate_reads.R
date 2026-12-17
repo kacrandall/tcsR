@@ -116,40 +116,74 @@ simulate_reads <- function(haplotypes, frequencies = NULL, coverage = 500,
 #' true haplotypes were recovered exactly, how many called haplotypes are
 #' spurious, and how far the called frequencies are from the true ones.
 #' Sequences are compared over the sites the caller reports, so a caller
-#' that returns a window of the genome is not penalised for its length.
+#' that returns a window of the genome is not penalised for its length:
+#' with `start` (from an `ngs_haplotypes` result, or given), the truth is cut
+#' to the same reference positions, and true haplotypes that are identical
+#' over the window are merged, with their frequencies added.
 #'
-#' @param called Named character vector of called haplotype sequences, or a
-#'   `tcs_input` from [input_calls()].
+#' @param called Named character vector of called haplotype sequences, an
+#'   `ngs_haplotypes` result of [call_haplotypes()] or [read_calls()] (its
+#'   sequences, frequencies and window start are used), or a `tcs_input`
+#'   from [input_calls()].
 #' @param truth A [simulate_reads()] result.
 #' @param frequencies Optional called frequencies, in the order of `called`.
+#' @param start Reference position (1-based) of the first called site;
+#'   defaults to 1, or to the window start of an `ngs_haplotypes` result.
 #' @return A one-row data frame: `true_haplotypes`, `called_haplotypes`,
 #'   `recovered` (true haplotypes matched exactly), `recall`, `precision`,
-#'   `spurious`, and `frequency_error` (total variation distance between the
-#'   true and called frequency distributions over the matched haplotypes).
+#'   `spurious`, `frequency_error` (total variation distance between the
+#'   true and called frequency distributions over the matched haplotypes),
+#'   `start` and `end` (the reference span compared).
 #' @export
-score_calls <- function(called, truth, frequencies = NULL) {
+score_calls <- function(called, truth, frequencies = NULL, start = NULL) {
+  if (inherits(called, "ngs_haplotypes")) {
+    if (length(unique(paste(called$start, called$end))) > 1L) {
+      stop("calls from several windows; score one window at a time",
+           call. = FALSE)
+    }
+    frequencies <- frequencies %||% called$frequency
+    start <- start %||% called$start[1]
+    called <- stats::setNames(called$sequence, called$haplotype)
+  }
   if (inherits(called, "tcs_input")) {
     frequencies <- frequencies %||% called$weights
     called <- called$sequences
   }
+  if (is.null(start) || is.na(start)) start <- 1L
   called <- toupper(as.character(called))
-  true <- truth$haplotypes
-  # compare over the span the caller reports
-  len <- min(nchar(called[1]), nchar(true[1]))
-  cut <- function(x) substr(x, 1, len)
-  tc <- cut(true); cc <- cut(called)
+  w <- .truth_window(truth, start, nchar(called[1]))
+  tc <- w$haplotypes
+  cc <- substr(called, 1, nchar(tc[1]))
   hit <- tc %in% cc
   pf <- if (is.null(frequencies)) rep(1 / length(cc), length(cc)) else
     as.numeric(frequencies) / sum(as.numeric(frequencies))
   tv <- NA_real_
   if (any(hit)) {
     pc <- vapply(tc[hit], function(h) sum(pf[cc == h]), 0)
-    tv <- 0.5 * sum(abs(truth$frequencies[hit] - pc)) +
-      0.5 * sum(truth$frequencies[!hit])
+    tv <- 0.5 * sum(abs(w$frequencies[hit] - pc)) +
+      0.5 * sum(w$frequencies[!hit])
   }
   data.frame(true_haplotypes = length(tc), called_haplotypes = length(cc),
              recovered = sum(hit), recall = mean(hit),
              precision = mean(cc %in% tc), spurious = sum(!cc %in% tc),
-             frequency_error = tv)
+             frequency_error = tv, start = w$start, end = w$end)
 }
 
+# The true haplotypes of a simulate_reads() result over reference positions
+# start .. start + len - 1, with haplotypes identical there merged (the first
+# name is kept and frequencies are added).
+.truth_window <- function(truth, start = 1L, len = NULL) {
+  true <- truth$haplotypes
+  L <- nchar(true[1])
+  if (is.null(len)) len <- L
+  end <- min(L, start + len - 1L)
+  tw <- substr(true, start, end)
+  key <- match(tw, unique(tw))
+  first <- !duplicated(tw)
+  freq <- vapply(seq_along(unique(tw)),
+                 function(i) sum(truth$frequencies[key == i]), 0)
+  hap <- stats::setNames(tw[first], names(true)[first])
+  list(haplotypes = hap, frequencies = stats::setNames(freq, names(hap)),
+       members = split(names(true), names(hap)[key]),
+       start = as.integer(start), end = as.integer(end))
+}
