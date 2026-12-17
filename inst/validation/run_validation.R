@@ -411,6 +411,9 @@ val_stats_extra <- function(reps = 30, n = 20, L = 400, theta = 0.01) {
 # as skipped; the propagation leg always runs, and measures how much of the
 # network is lost when a caller recovers only some of the haplotypes, at the
 # recall actually observed for CliqueSNV on the influenza benchmark.
+# The full experiment with the real callers (CliqueSNV and VILOCA, scored
+# against the true genealogy and the true-haplotype network) is
+# inst/validation/reads_to_network/, run weekly by the validation workflow.
 val_ngs_end_to_end <- function(reps = 10, n = 10, L = 1200, thetas = c(0.005, 0.02),
                                coverage = 500, read_length = 250,
                                recalls = c(0.2, 0.5, 0.8)) {

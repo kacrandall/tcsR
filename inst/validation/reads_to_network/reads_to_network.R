@@ -232,10 +232,14 @@ summarise_reads_to_network <- function(x) {
     do.call(rbind, lapply(q, function(k) {
       v <- g[[k]][is.finite(g[[k]])]
       se <- if (length(v) > 1) stats::sd(v) / sqrt(length(v)) else NA_real_
+      # normal interval on the replicate means, clipped to the range the
+      # quantity can take (all are non-negative; shares are at most 1)
+      top <- if (k %in% c("recall", "precision", "frequency_error") ||
+                 startsWith(k, "net_") && k != "net_called_loops") 1 else Inf
+      m <- if (length(v)) mean(v) else NA_real_
       data.frame(coverage = g$coverage[1], theta = g$theta[1],
-                 caller = g$caller[1], quantity = k,
-                 n = length(v), mean = if (length(v)) mean(v) else NA_real_,
-                 lower = mean(v) - 1.96 * se, upper = mean(v) + 1.96 * se)
+                 caller = g$caller[1], quantity = k, n = length(v), mean = m,
+                 lower = max(0, m - 1.96 * se), upper = min(top, m + 1.96 * se))
     }))
   }))
 }
