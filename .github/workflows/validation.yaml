@@ -29,11 +29,14 @@ on:
       table2_reps:
         description: 'Replicates per condition for the Table 2 arms'
         default: '500'
+      assoc_reps:
+        description: 'Replicates per effect size for the Table 5 grid (published values use 2000)'
+        default: '500'
 
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
@@ -55,15 +58,17 @@ jobs:
         run: |
           reps <- as.integer(Sys.getenv("REPS", "100"))
           t2 <- as.integer(Sys.getenv("TABLE2_REPS", "500"))
+          t5 <- as.integer(Sys.getenv("ASSOC_REPS", "500"))
           library(tcsR)
           source("inst/validation/run_validation.R")
           run_validation(out_dir = "tcsR_validation", reps = reps,
-                         table2_reps = t2,
+                         table2_reps = t2, assoc_reps = t5,
                          cores = max(1L, parallel::detectCores()))
         shell: Rscript {0}
         env:
           REPS: ${{ github.event.inputs.reps || '100' }}
           TABLE2_REPS: ${{ github.event.inputs.table2_reps || '500' }}
+          ASSOC_REPS: ${{ github.event.inputs.assoc_reps || '500' }}
 
       - name: Check the published tables
         run: |

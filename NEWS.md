@@ -1,5 +1,15 @@
 # tcsR (development)
 
+* The Table 5 grid now runs at 2,000 replicates per effect size instead of
+  100, in parallel (`val_association()` gains `cores`, `run_validation()`
+  gains `assoc_reps`), and `table5_summary()` reports every rate with a 95%
+  Wilson interval. At 100 replicates the uncorrected and Bonferroni-adjusted
+  nested-ANOVA type I errors had overlapping intervals, so the table could not
+  show on its own that the correction works; it now can (0.176 [0.159, 0.194]
+  against 0.046 [0.037, 0.057]). Tree scanning's family-wise error rate moves
+  from 0.063 to 0.078 [0.066, 0.091], which agrees with the independent pooled
+  estimate of 0.076 from the Table 2 arms. The published Table 5 values in
+  `expected.csv` are updated and their tolerance tightened from 0.1 to 0.05.
 * New validation against the original TCS 1.21 program
   (`inst/validation/tcs121/`): a headless runner for `TCS1.21.jar` and
   `compare_tcs121.R`, which compares connection limits, haplotypes and
