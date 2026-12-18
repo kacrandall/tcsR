@@ -27,7 +27,9 @@ or Oxford Nanopore data.}
 \item{available}{Callers that are installed; defaults to those found.}
 }
 \value{
-A list with \code{caller}, \code{level} and \code{reason}.
+A list with \code{caller}, \code{level}, \code{pi}, \code{reason}, and \code{fallback}
+(the other installed callers in order of preference, which
+\code{\link[=call_haplotypes]{call_haplotypes()}} tries in turn if the first one fails).
 }
 \description{
 Chooses a caller from the read-based diversity of a sample and the

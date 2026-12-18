@@ -27,7 +27,9 @@
 #'   or Oxford Nanopore data.
 #' @param thresholds Named numeric vector with `low` and `high` pi cut-offs.
 #' @param available Callers that are installed; defaults to those found.
-#' @return A list with `caller`, `level` and `reason`.
+#' @return A list with `caller`, `level`, `pi`, `reason`, and `fallback`
+#'   (the other installed callers in order of preference, which
+#'   [call_haplotypes()] tries in turn if the first one fails).
 #' @references Eliseev A, Gibson KM, et al. (2020) Evaluation of haplotype
 #'   callers for next-generation sequencing of viruses. Infection, Genetics
 #'   and Evolution 82:104277.
@@ -74,7 +76,8 @@ recommend_caller <- function(diversity, goal = c("accuracy", "count"),
     reason <- paste0(reason, ". The first choice (", pref[1],
                      ") is not installed, so using ", pick[1])
   }
-  list(caller = caller, level = level, pi = pi, reason = reason)
+  list(caller = caller, level = level, pi = pi, reason = reason,
+       fallback = pick[-1])
 }
 
 #' Haplotype callers found on this computer
@@ -169,7 +172,7 @@ call_haplotypes <- function(bam, reference, caller = "auto",
                       c("cliquesnv", "predicthaplo", "shorah", "viloca"),
                       several.ok = TRUE)
   if (is.null(window_size)) window_size <- if (reads == "long") 1000L else 201L
-  res <- lapply(caller, function(cl) {
+  run_one <- function(cl) {
     od <- file.path(out_dir, cl)
     dir.create(od, showWarnings = FALSE, recursive = TRUE)
     calls <- switch(
@@ -189,7 +192,28 @@ call_haplotypes <- function(bam, reference, caller = "auto",
     calls$sample <- sample
     attr(calls, "recommendation") <- rec
     .as_ngs(calls)
-  })
+  }
+  if (!is.null(rec)) {
+    # automatic choice: if the recommended caller fails (PredictHaplo 2.1.4
+    # often crashes on amplicons of a few kb), try the next installed one
+    tries <- c(caller, rec$fallback)
+    for (i in seq_along(tries)) {
+      out <- tryCatch(run_one(tries[i]), error = function(e) e)
+      if (!inherits(out, "error")) {
+        if (i > 1L) {
+          attr(out, "recommendation")$caller <- tries[i]
+          attr(out, "recommendation")$reason <- paste0(
+            rec$reason, ". ", paste(tries[seq_len(i - 1L)], collapse = ", "),
+            " failed, so used ", tries[i])
+        }
+        return(out)
+      }
+      if (i == length(tries)) stop(out)
+      message(tries[i], " failed (", conditionMessage(out), "); trying ",
+              tries[i + 1L])
+    }
+  }
+  res <- lapply(caller, run_one)
   if (length(res) == 1L) res[[1]] else stats::setNames(res, caller)
 }
 

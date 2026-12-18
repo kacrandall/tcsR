@@ -130,3 +130,11 @@ test_that("recommendations include VILOCA for long reads and counting", {
   expect_match(recommend_caller(0.02, reads = "long", available = av)$reason,
                "Fuhrmann")
 })
+
+test_that("recommend_caller() lists the installed fallbacks in order", {
+  av <- c("cliquesnv", "predicthaplo", "viloca")
+  r <- recommend_caller(0.02, available = av)
+  expect_false(r$caller %in% r$fallback)
+  expect_setequal(c(r$caller, r$fallback), av)
+  expect_length(recommend_caller(0.02, available = "cliquesnv")$fallback, 0)
+})
