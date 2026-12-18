@@ -6,7 +6,12 @@
 #'
 #' For short reads, CliqueSNV was most accurate at low diversity.
 #' PredictHaplo gave the best precision, recall and UniFrac distance across
-#' HIV-1-like intra-host diversity, with CliqueSNV close behind. All callers
+#' HIV-1-like intra-host diversity, with CliqueSNV close behind. CliqueSNV is
+#' nevertheless preferred at every diversity level here, because PredictHaplo
+#' 2.1.4 crashes on most samples of a few kb (see
+#' `system.file("validation", "reads_to_network", "RESULTS.md", package = "tcsR")`);
+#' PredictHaplo is still used when CliqueSNV is not installed, and
+#' [call_haplotypes()] moves on to the next caller if the first one fails. All callers
 #' underestimated the number of haplotypes at high diversity, and ShoRAH came
 #' closest to the true number. VILOCA, which supersedes ShoRAH and uses the
 #' per-base quality scores, recovered more mutations at higher precision than
@@ -48,12 +53,17 @@ recommend_caller <- function(diversity, goal = c("accuracy", "count"),
   pi <- if (inherits(diversity, "read_diversity")) diversity$pi else diversity
   level <- if (is.na(pi)) "unknown" else if (pi < thresholds[["low"]]) "low"
            else if (pi <= thresholds[["high"]]) "moderate" else "high"
+  # CliqueSNV comes before PredictHaplo at every diversity level even though
+  # Eliseev et al. (2020) put PredictHaplo first, because PredictHaplo 2.1.4
+  # crashes on most amplicon-sized samples; see
+  # inst/validation/reads_to_network/RESULTS.md. It stays in the order, so a
+  # build of it that works is still used when CliqueSNV is not installed.
   pref <- switch(
     level,
     low = c("cliquesnv", "predicthaplo", "viloca", "shorah"),
-    moderate = c("predicthaplo", "cliquesnv", "viloca", "shorah"),
-    high = c("predicthaplo", "cliquesnv", "viloca", "shorah"),
-    unknown = c("predicthaplo", "cliquesnv", "viloca", "shorah"))
+    moderate = c("cliquesnv", "predicthaplo", "viloca", "shorah"),
+    high = c("cliquesnv", "predicthaplo", "viloca", "shorah"),
+    unknown = c("cliquesnv", "predicthaplo", "viloca", "shorah"))
   if (goal == "count") pref <- c("viloca", "shorah", setdiff(pref, c("viloca", "shorah")))
   if (reads == "long") pref <- c("viloca", setdiff(pref, "viloca"))
   pick <- pref[pref %in% available]
@@ -61,9 +71,9 @@ recommend_caller <- function(diversity, goal = c("accuracy", "count"),
   reason <- switch(
     level,
     low = "low diversity: CliqueSNV was most accurate in Eliseev et al. (2020)",
-    moderate = "HIV-1-like diversity: PredictHaplo had the best precision, recall and UniFrac in Eliseev et al. (2020), CliqueSNV close behind",
+    moderate = "HIV-1-like diversity: PredictHaplo had the best precision, recall and UniFrac in Eliseev et al. (2020), CliqueSNV close behind, but PredictHaplo 2.1.4 crashes on most amplicon samples, so CliqueSNV is used first",
     high = "high diversity: every caller lost accuracy and underestimated haplotype numbers in Eliseev et al. (2020); treat results with caution",
-    unknown = "diversity unknown; using the best overall caller")
+    unknown = "diversity unknown; using the most reliable caller")
   if (goal == "count") {
     reason <- paste0(reason, "; goal is counting haplotypes, and VILOCA and ShoRAH came closest to the true number")
   }

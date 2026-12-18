@@ -39,7 +39,12 @@ short-read callers and Fuhrmann et al. (2024) for VILOCA.
 \details{
 For short reads, CliqueSNV was most accurate at low diversity.
 PredictHaplo gave the best precision, recall and UniFrac distance across
-HIV-1-like intra-host diversity, with CliqueSNV close behind. All callers
+HIV-1-like intra-host diversity, with CliqueSNV close behind. CliqueSNV is
+nevertheless preferred at every diversity level here, because PredictHaplo
+2.1.4 crashes on most samples of a few kb (see
+\code{system.file("validation", "reads_to_network", "RESULTS.md", package = "tcsR")});
+PredictHaplo is still used when CliqueSNV is not installed, and
+\code{\link[=call_haplotypes]{call_haplotypes()}} moves on to the next caller if the first one fails. All callers
 underestimated the number of haplotypes at high diversity, and ShoRAH came
 closest to the true number. VILOCA, which supersedes ShoRAH and uses the
 per-base quality scores, recovered more mutations at higher precision than

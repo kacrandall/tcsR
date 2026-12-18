@@ -180,10 +180,20 @@ How `caller = "auto"` chooses, based on Eliseev, Gibson et al. (2020):
 | read diversity (pi) | caller | reason in the paper |
 |---|---|---|
 | < 0.005 (low) | CliqueSNV | most accurate at low mutation rates |
-| 0.005-0.05 (HIV-1-like) | PredictHaplo, then CliqueSNV | best precision, recall and UniFrac |
-| > 0.05 (high) | PredictHaplo, with a warning | all callers lose accuracy |
+| 0.005-0.05 (HIV-1-like) | CliqueSNV, then PredictHaplo | PredictHaplo had the best precision, recall and UniFrac, but 2.1.4 crashes on most amplicon samples |
+| > 0.05 (high) | CliqueSNV, with a warning | all callers lose accuracy |
 | `goal = "count"` | VILOCA, then ShoRAH | closest to the true number of haplotypes |
 | `reads = "long"` | VILOCA | the only caller benchmarked on PacBio and Nanopore reads |
+
+If the chosen caller fails, `caller = "auto"` moves on to the next installed
+one and records which it used in `attr(calls, "recommendation")`.
+PredictHaplo is ranked first in Eliseev et al. (2020), but PredictHaplo 2.1.4
+from Bioconda crashes on most samples of a few kb, so CliqueSNV is tried
+first (see `inst/validation/reads_to_network/RESULTS.md`). VILOCA is the most
+accurate caller tested there, but it reconstructs haplotypes only within a
+window no longer than the reads, so with Illumina data a network from its
+output covers one short window rather than the whole amplicon; it is the
+recommendation for long reads and for counting haplotypes.
 
 The pi cut-offs are provisional translations of the paper's mutation-rate
 scenarios and can be changed with `recommend_caller(thresholds = ...)`.
