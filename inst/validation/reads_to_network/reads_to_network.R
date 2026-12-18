@@ -213,6 +213,14 @@ reads_to_network <- function(reps = 10, thetas = c(0.005, 0.02),
 
 # Mean and 95% interval per theta and caller.
 summarise_reads_to_network <- function(x) {
+  # share of samples the caller ran to completion on
+  runs <- x[!duplicated(x[c("coverage", "theta", "caller", "rep")]), ]
+  completed <- do.call(rbind, lapply(
+    split(runs, list(runs$coverage, runs$theta, runs$caller), drop = TRUE),
+    function(g) data.frame(coverage = g$coverage[1], theta = g$theta[1],
+                           caller = g$caller[1], quantity = "completed",
+                           n = nrow(g), mean = mean(g$status == "ok"),
+                           lower = NA_real_, upper = NA_real_)))
   x <- x[x$status == "ok", ]
   q <- c("recall", "precision", "spurious", "frequency_error",
          "spurious_nearest_mean", "true_merged",
@@ -228,7 +236,7 @@ summarise_reads_to_network <- function(x) {
     out
   }))
   grp <- split(x, list(x$coverage, x$theta, x$caller), drop = TRUE)
-  do.call(rbind, lapply(grp, function(g) {
+  out <- do.call(rbind, lapply(grp, function(g) {
     do.call(rbind, lapply(q, function(k) {
       v <- g[[k]][is.finite(g[[k]])]
       se <- if (length(v) > 1) stats::sd(v) / sqrt(length(v)) else NA_real_
@@ -242,6 +250,8 @@ summarise_reads_to_network <- function(x) {
                  lower = max(0, m - 1.96 * se), upper = min(top, m + 1.96 * se))
     }))
   }))
+  out <- rbind(completed, out)
+  out[order(out$caller, out$coverage, out$theta), ]
 }
 
 # Compare a fresh run's summary with the committed one. A mean passes if it
@@ -254,6 +264,9 @@ check_reads_to_network <- function(new, committed, slack = 0.1,
                                                   "net_called_split_recall",
                                                   "net_called_split_precision")) {
   key <- c("coverage", "theta", "caller", "quantity")
+  # only the callers and conditions the new run covers
+  committed <- committed[paste(committed$caller, committed$coverage, committed$theta) %in%
+                           paste(new$caller, new$coverage, new$theta), ]
   m <- merge(committed[committed$quantity %in% quantities, ],
              new[new$quantity %in% quantities, c(key, "mean")],
              by = key, suffixes = c("", "_new"), all.x = TRUE)

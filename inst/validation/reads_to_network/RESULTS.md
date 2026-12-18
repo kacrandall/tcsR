@@ -7,8 +7,9 @@ genealogy and against the network built from the true haplotypes. Because
 the second network is scored the same way, the difference between the two
 is the error the calling step adds.
 
-CliqueSNV 2.0.3 and VILOCA 1.2.0 installed cleanly from Bioconda (with
-minimap2 2.31 and samtools 1.24), so no caller was replaced by a stand-in.
+CliqueSNV 2.0.3, VILOCA 1.2.0 and PredictHaplo 2.1.4 installed cleanly from
+Bioconda (with minimap2 2.31 and samtools 1.24), so no caller was replaced
+by a stand-in. PredictHaplo crashed on 18 of the 20 samples (see below).
 Script: `reads_to_network.R`. Raw output: `results/`.
 
 ## Design
@@ -84,6 +85,27 @@ needs a full-length caller.
 **Cost.** CliqueSNV took 2 to 3 seconds a sample, VILOCA 7 to 9 minutes on
 4 cores.
 
+## PredictHaplo
+
+PredictHaplo 2.1.4 was run on the same 20 samples at 2,000×. It completed
+on 0 of 10 at theta = 0.005 and 2 of 10 at theta = 0.02. Every failure was
+the same: PredictHaplo tiles local windows of about 420 bp along the genome,
+the last window is shorter than the read overlap it requires, it finds no
+reads there, and it stops with a floating-point exception or a segmentation
+fault before writing any global haplotypes. The options that might avoid
+this (`--min_overlap_factor`, `--local_window_size_factor`,
+`--reconstruction_stop`) either are rejected as unrecognized by the
+Bioconda build despite being listed in its help, or did not stop the crash.
+Single-end reads give it 0 reads at all.
+
+On the two samples where it finished, it called 3 haplotypes each, against
+10 and 8 true ones, for mean recall 0.16 and precision 0.50; 2 and 3 of its
+calls stood for two or more true haplotypes, and the called networks showed
+17% and 60% of the true splits. Two samples are too few to compare with the other callers, so
+PredictHaplo is not in the table above. As run here, on 1.2 kb amplicons,
+it is not usable; it may behave better on longer genomes, where the short
+last window is a smaller share of the run, but that was not tested.
+
 ## CliqueSNV across read depth
 
 | theta | depth | haplotype recall | precision | split recall, called network |
@@ -113,7 +135,8 @@ sample's haplotype diversity.
 Limits of this run: one sample size (10), one haplotype frequency profile
 (1 / rank), one read design, default caller settings, no indels or
 recombination, and 5 rather than 10 VILOCA replicates at theta = 0.02.
-PredictHaplo and ShoRAH were not run.
+ShoRAH was not run, and PredictHaplo completed on too few samples to
+score (above).
 
 ## Bugs found and fixed while running this
 
@@ -128,6 +151,12 @@ PredictHaplo and ShoRAH were not run.
 * `read_calls()` stopped with "arguments imply differing number of rows" on
   any VILOCA or ShoRAH window with no haplotype above the posterior
   threshold. Such windows are now skipped.
+* `call_haplotypes(caller = "predicthaplo")` passed PredictHaplo a
+  coordinate-sorted SAM. PredictHaplo pairs mates by reading them one after
+  the other, so it read 0 reads and crashed every time. The SAM is now
+  sorted by name. It also read the first `ph_*.fas` file in alphabetical
+  order, which is a partial reconstruction; it now reads the widest
+  `ph_global_<start>_<end>.fas`.
 * VILOCA's multi-process window step sometimes fails with "b2w run not
   successful" (a race on the BAM file). `call_haplotypes()` now retries once,
   then retries single-threaded.

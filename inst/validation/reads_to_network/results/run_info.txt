@@ -8,3 +8,4 @@ cliquesnv: 2.0.3 (bioconda)
 cores: 4 (callers run with 4 threads)
 design: n = 10 sequences, L = 1200, infinite sites, frequencies 1/rank, 2x250 paired reads, insert 600, error 0.002
 replicates: 10 per condition, except VILOCA at theta = 0.02 (5; the run was stopped by a 2-hour limit on the session's background jobs)
+predicthaplo: 2.1.4 (bioconda); completed 0 of 10 samples at theta 0.005 and 2 of 10 at 0.02

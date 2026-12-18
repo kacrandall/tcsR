@@ -9,6 +9,26 @@
 2000,0.005,8,"cliquesnv","ok","",1.46437811851501,1,5,2,2,0.4,1,0,0.17165695705189,1,1200,1200,9,NA,0,1,1,1,1,0,NA,NA,5,2,9,5,0
 2000,0.005,9,"cliquesnv","ok","",1.64296293258667,1,7,2,0,0,0,2,NA,1,1200,1200,8,1,2,1,3,1,1,0,NA,NA,7,2,8,2,0
 2000,0.005,10,"cliquesnv","ok","",1.70071887969971,1,5,2,2,0.4,1,0,0.643408752201599,1,1200,1200,6,NA,0,1,1,1,1,0,NA,NA,5,2,6,2,0
+2000,0.005,1,"predicthaplo","failed","predicthaplo failed (exit status 136):
+Floating point exception",6.82487964630127,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA
+2000,0.005,2,"predicthaplo","failed","predicthaplo failed (exit status 136):
+Floating point exception",6.8783745765686,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA
+2000,0.005,3,"predicthaplo","failed","predicthaplo failed (exit status 136):
+Floating point exception",5.71144366264343,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA
+2000,0.005,4,"predicthaplo","failed","predicthaplo failed (exit status 136):
+Floating point exception",6.57163858413696,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA
+2000,0.005,5,"predicthaplo","failed","predicthaplo failed (exit status 136):
+Floating point exception",6.01817393302917,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA
+2000,0.005,6,"predicthaplo","failed","predicthaplo failed (exit status 139):
+Segmentation fault",6.03850650787354,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA
+2000,0.005,7,"predicthaplo","failed","predicthaplo failed (exit status 136):
+Floating point exception",6.01141810417175,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA
+2000,0.005,8,"predicthaplo","failed","predicthaplo failed (exit status 136):
+Floating point exception",5.8383367061615,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA
+2000,0.005,9,"predicthaplo","failed","predicthaplo failed (exit status 139):
+Segmentation fault",5.11842346191406,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA
+2000,0.005,10,"predicthaplo","failed","predicthaplo failed (exit status 139):
+Segmentation fault",5.43522548675537,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA
 2000,0.005,1,"viloca","ok","",364.086098432541,15,3,3,3,1,1,0,0.0164171521474055,1,201,201,4,NA,0,0,0,NA,NA,NA,NA,NA,3,3,4,4,0
 2000,0.005,1,"viloca","ok","",364.086098432541,15,4,4,4,1,1,0,0.0534483861361694,68,268,201,6,NA,0,0,0,NA,NA,NA,NA,NA,4,4,6,6,0
 2000,0.005,1,"viloca","ok","",364.086098432541,15,4,4,4,1,1,0,0.0260095129519364,135,335,201,7,NA,0,0,0,NA,NA,NA,NA,NA,4,4,7,7,0
@@ -169,6 +189,24 @@
 2000,0.02,8,"cliquesnv","ok","",2.37064814567566,1,10,6,3,0.3,0.5,3,0.636180948232477,1,1200,1200,39,4.66666666666667,0,1,4,1,1,0.25,0.333333333333333,NA,10,6,39,38,0
 2000,0.02,9,"cliquesnv","ok","",2.16997766494751,1,7,4,3,0.428571428571429,0.75,1,0.281632607348017,1,1200,1200,16,2,0,1,2,1,1,0.5,0.5,NA,7,4,16,12,0
 2000,0.02,10,"cliquesnv","ok","",2.19666624069214,1,10,5,2,0.2,0.4,3,0.546907235193197,1,1200,1200,33,3,0,3,5,1,1,0.6,1,NA,10,5,33,22,0
+2000,0.02,1,"predicthaplo","ok","",23.1320927143097,1,10,3,2,0.2,0.666666666666667,1,0.385775083986708,1,1200,1200,92,1,1,2,6,1,1,0.166666666666667,0.5,NA,10,3,92,55,0
+2000,0.02,2,"predicthaplo","failed","predicthaplo failed (exit status 136):
+Floating point exception",7.97889041900635,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA
+2000,0.02,3,"predicthaplo","failed","predicthaplo failed (exit status 136):
+Floating point exception",7.49656462669373,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA
+2000,0.02,4,"predicthaplo","ok","",22.6320719718933,1,8,3,1,0.125,0.333333333333333,2,0.449959210879285,1,1200,1200,117,2,1,3,5,1,1,0.6,1,NA,8,3,117,87,0
+2000,0.02,5,"predicthaplo","failed","predicthaplo failed (exit status 136):
+Floating point exception",7.13258957862854,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA
+2000,0.02,6,"predicthaplo","failed","predicthaplo failed (exit status 136):
+Floating point exception",9.21681475639343,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA
+2000,0.02,7,"predicthaplo","failed","predicthaplo failed (exit status 136):
+Floating point exception",7.70357322692871,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA
+2000,0.02,8,"predicthaplo","failed","predicthaplo failed (exit status 136):
+Floating point exception",7.21854591369629,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA
+2000,0.02,9,"predicthaplo","failed","predicthaplo failed (exit status 136):
+Floating point exception",6.47298169136047,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA
+2000,0.02,10,"predicthaplo","failed","predicthaplo failed (exit status 136):
+Floating point exception",6.78829169273376,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA
 2000,0.02,1,"viloca","ok","",766.548391580582,15,6,5,5,0.833333333333333,1,0,0.0834908026060273,1,201,201,12,NA,0,1,2,1,1,1,1,1,6,5,12,12,0
 2000,0.02,1,"viloca","ok","",766.548391580582,15,7,7,7,1,1,0,0.029868935225562,68,268,201,16,NA,0,0,3,1,1,1,1,1,7,7,16,16,0
 2000,0.02,1,"viloca","ok","",766.548391580582,15,7,7,7,1,1,0,0.0424414848656245,135,335,201,17,NA,0,0,3,1,1,1,1,1,7,7,17,17,0

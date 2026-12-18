@@ -210,8 +210,11 @@ call_haplotypes <- function(bam, reference, caller = "auto",
 .run_predicthaplo <- function(bam, reference, out_dir, region) {
   ph <- .need_tool("predicthaplo")
   st <- .need_tool("samtools")
+  # PredictHaplo pairs mates by reading them one after the other, so it needs
+  # the reads sorted by name; from a coordinate-sorted BAM it reads 0 reads
+  # and crashes
   sam <- file.path(out_dir, "reads.sam")
-  .run(st, c("view", "-h", "-o", sam, bam))
+  .run(st, c("sort", "-n", "-O", "sam", "-o", sam, bam))
   prefix <- file.path(out_dir, "ph_")
   args <- c("--sam", sam, "--reference", reference, "--prefix", prefix,
             "--visualization_level", 0, "--have_true_haplotypes", 0,
@@ -221,9 +224,15 @@ call_haplotypes <- function(bam, reference, caller = "auto",
               "--reconstruction_stop", region[2])
   }
   .run(ph, args)
-  fas <- list.files(out_dir, pattern = "^ph_.*\\.fas$", full.names = TRUE)
+  # one ph_global_<start>_<end>.fas per extension of the global
+  # reconstruction; keep the widest, the full-length result
+  fas <- list.files(out_dir, pattern = "^ph_global_[0-9]+_[0-9]+\\.fas$",
+                    full.names = TRUE)
   if (!length(fas)) stop("PredictHaplo produced no haplotypes in ", out_dir)
-  read_calls(fas[1], "predicthaplo")
+  span <- vapply(regmatches(basename(fas), regexec("_([0-9]+)_([0-9]+)\\.fas$",
+                                                   basename(fas))),
+                 function(m) as.numeric(m[3]) - as.numeric(m[2]), 0)
+  read_calls(fas[which.max(span)], "predicthaplo")
 }
 
 .run_shorah <- function(bam, reference, out_dir, window = "best") {
