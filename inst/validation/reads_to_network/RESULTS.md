@@ -102,9 +102,16 @@ On the two samples where it finished, it called 3 haplotypes each, against
 10 and 8 true ones, for mean recall 0.16 and precision 0.50; 2 and 3 of its
 calls stood for two or more true haplotypes, and the called networks showed
 17% and 60% of the true splits. Two samples are too few to compare with the other callers, so
-PredictHaplo is not in the table above. As run here, on 1.2 kb amplicons,
-it is not usable; it may behave better on longer genomes, where the short
-last window is a smaller share of the run, but that was not tested.
+PredictHaplo is not in the table above. To see whether read length or genome length drives the crash, it was run on
+4 further samples at theta = 0.02 for each of 2 × 150 and 2 × 250 reads on
+1.2 kb and 3 kb genomes: it completed 0 of 4 and 0 of 4 with 150 bp reads,
+and 2 of 4 (1.2 kb) and 1 of 4 (3 kb) with 250 bp reads. Neither a longer
+genome nor shorter reads avoids it. The window is about 1.7 read lengths
+(420 bp for 250 bp reads) and a read must cover 85% of it, so whether the
+last window can hold any reads depends on where the tiling happens to end;
+with the overlap requirement relaxed to 50% the last window did get reads,
+and PredictHaplo crashed with a segmentation fault instead. As installed
+from Bioconda, PredictHaplo 2.1.4 is not usable on this design.
 
 ## CliqueSNV across read depth
 
