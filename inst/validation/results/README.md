@@ -14,6 +14,7 @@ The run these tables were taken from, so that the values in
 | `stats_extra.csv` | the statistics that had no comparison (Table 4b) | 33 |
 | `association.csv` | type I error and power of the association tests (Table 5) | 100 per effect size |
 | `ngs_end_to_end.csv` | reads to network; caller leg skipped where no caller is installed | 10 per theta |
+| `../reads_to_network/results/` | reads to network with CliqueSNV and VILOCA run for real; see `../reads_to_network/RESULTS.md` | 10 per condition |
 
 tcsR 0.1.3, R 4.3.3, four cores. Regenerate with
 `run_validation(out_dir, reps = 100, table2_reps = 500, cores = 4)` and check

@@ -4,26 +4,35 @@
 \alias{score_calls}
 \title{Score called haplotypes against the haplotypes reads were drawn from}
 \usage{
-score_calls(called, truth, frequencies = NULL)
+score_calls(called, truth, frequencies = NULL, start = NULL)
 }
 \arguments{
-\item{called}{Named character vector of called haplotype sequences, or a
-\code{tcs_input} from \code{\link[=input_calls]{input_calls()}}.}
+\item{called}{Named character vector of called haplotype sequences, an
+\code{ngs_haplotypes} result of \code{\link[=call_haplotypes]{call_haplotypes()}} or \code{\link[=read_calls]{read_calls()}} (its
+sequences, frequencies and window start are used), or a \code{tcs_input}
+from \code{\link[=input_calls]{input_calls()}}.}
 
 \item{truth}{A \code{\link[=simulate_reads]{simulate_reads()}} result.}
 
 \item{frequencies}{Optional called frequencies, in the order of \code{called}.}
+
+\item{start}{Reference position (1-based) of the first called site;
+defaults to 1, or to the window start of an \code{ngs_haplotypes} result.}
 }
 \value{
 A one-row data frame: \code{true_haplotypes}, \code{called_haplotypes},
 \code{recovered} (true haplotypes matched exactly), \code{recall}, \code{precision},
-\code{spurious}, and \code{frequency_error} (total variation distance between the
-true and called frequency distributions over the matched haplotypes).
+\code{spurious}, \code{frequency_error} (total variation distance between the
+true and called frequency distributions over the matched haplotypes),
+\code{start} and \code{end} (the reference span compared).
 }
 \description{
 Compares a caller's output with the truth of \code{\link[=simulate_reads]{simulate_reads()}}: how many
 true haplotypes were recovered exactly, how many called haplotypes are
 spurious, and how far the called frequencies are from the true ones.
 Sequences are compared over the sites the caller reports, so a caller
-that returns a window of the genome is not penalised for its length.
+that returns a window of the genome is not penalised for its length:
+with \code{start} (from an \code{ngs_haplotypes} result, or given), the truth is cut
+to the same reference positions, and true haplotypes that are identical
+over the window are merged, with their frequencies added.
 }

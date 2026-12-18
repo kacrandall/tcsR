@@ -56,3 +56,32 @@ test_that("Phi_ST matches pegas once the squared-distance convention is reconcil
   sig <- as.numeric(pegas::amova(dd ~ pop, nperm = 0)$varcomp)
   expect_equal(am$phi_st, sig[1] / sum(sig), tolerance = 1e-10)
 })
+
+test_that("score_calls() takes caller output and scores a window in place", {
+  sim <- simulate_coalescent(6, 400, 0.03, seed = 5)
+  r <- simulate_reads(sim, coverage = 10, read_length = 120, seed = 1)
+  w <- substr(r$haplotypes, 101, 200)
+  cal <- data.frame(sample = "s", haplotype = paste0("s_h", seq_along(w)),
+                    frequency = r$frequencies, start = 101L, end = 200L,
+                    sequence = unname(w), caller = "viloca")
+  class(cal) <- c("ngs_haplotypes", "data.frame")
+  sc <- score_calls(cal, r)
+  expect_equal(sc$called_haplotypes, length(w))
+  expect_equal(sc$recall, 1)
+  expect_equal(sc$precision, 1)
+  expect_equal(c(sc$start, sc$end), c(101L, 200L))
+  # the same window read from position 1 would not match
+  expect_lt(score_calls(unname(w), r)$recall, 1)
+})
+
+test_that("a ShoRAH/VILOCA window with no haplotype above the posterior is skipped", {
+  d <- tempfile(); dir.create(d)
+  writeLines(c(">h0 | posterior=0.5 ave_reads=10", "ACGT"),
+             file.path(d, "w-ref-1-4.reads-support.fas"))
+  writeLines(c(">h0 | posterior=1.0 ave_reads=20", "ACGA",
+               ">h1 | posterior=1.0 ave_reads=10", "ACGG"),
+             file.path(d, "w-ref-5-8.reads-support.fas"))
+  x <- suppressMessages(read_calls(d, "viloca"))
+  expect_equal(nrow(x), 2L)
+  expect_equal(unique(x$start), 5L)
+})

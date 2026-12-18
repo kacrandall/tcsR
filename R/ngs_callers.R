@@ -6,7 +6,12 @@
 #'
 #' For short reads, CliqueSNV was most accurate at low diversity.
 #' PredictHaplo gave the best precision, recall and UniFrac distance across
-#' HIV-1-like intra-host diversity, with CliqueSNV close behind. All callers
+#' HIV-1-like intra-host diversity, with CliqueSNV close behind. CliqueSNV is
+#' nevertheless preferred at every diversity level here, because PredictHaplo
+#' 2.1.4 crashes on most samples of a few kb (see
+#' `system.file("validation", "reads_to_network", "RESULTS.md", package = "tcsR")`);
+#' PredictHaplo is still used when CliqueSNV is not installed, and
+#' [call_haplotypes()] moves on to the next caller if the first one fails. All callers
 #' underestimated the number of haplotypes at high diversity, and ShoRAH came
 #' closest to the true number. VILOCA, which supersedes ShoRAH and uses the
 #' per-base quality scores, recovered more mutations at higher precision than
@@ -27,7 +32,9 @@
 #'   or Oxford Nanopore data.
 #' @param thresholds Named numeric vector with `low` and `high` pi cut-offs.
 #' @param available Callers that are installed; defaults to those found.
-#' @return A list with `caller`, `level` and `reason`.
+#' @return A list with `caller`, `level`, `pi`, `reason`, and `fallback`
+#'   (the other installed callers in order of preference, which
+#'   [call_haplotypes()] tries in turn if the first one fails).
 #' @references Eliseev A, Gibson KM, et al. (2020) Evaluation of haplotype
 #'   callers for next-generation sequencing of viruses. Infection, Genetics
 #'   and Evolution 82:104277.
@@ -46,12 +53,17 @@ recommend_caller <- function(diversity, goal = c("accuracy", "count"),
   pi <- if (inherits(diversity, "read_diversity")) diversity$pi else diversity
   level <- if (is.na(pi)) "unknown" else if (pi < thresholds[["low"]]) "low"
            else if (pi <= thresholds[["high"]]) "moderate" else "high"
+  # CliqueSNV comes before PredictHaplo at every diversity level even though
+  # Eliseev et al. (2020) put PredictHaplo first, because PredictHaplo 2.1.4
+  # crashes on most amplicon-sized samples; see
+  # inst/validation/reads_to_network/RESULTS.md. It stays in the order, so a
+  # build of it that works is still used when CliqueSNV is not installed.
   pref <- switch(
     level,
     low = c("cliquesnv", "predicthaplo", "viloca", "shorah"),
-    moderate = c("predicthaplo", "cliquesnv", "viloca", "shorah"),
-    high = c("predicthaplo", "cliquesnv", "viloca", "shorah"),
-    unknown = c("predicthaplo", "cliquesnv", "viloca", "shorah"))
+    moderate = c("cliquesnv", "predicthaplo", "viloca", "shorah"),
+    high = c("cliquesnv", "predicthaplo", "viloca", "shorah"),
+    unknown = c("cliquesnv", "predicthaplo", "viloca", "shorah"))
   if (goal == "count") pref <- c("viloca", "shorah", setdiff(pref, c("viloca", "shorah")))
   if (reads == "long") pref <- c("viloca", setdiff(pref, "viloca"))
   pick <- pref[pref %in% available]
@@ -59,9 +71,9 @@ recommend_caller <- function(diversity, goal = c("accuracy", "count"),
   reason <- switch(
     level,
     low = "low diversity: CliqueSNV was most accurate in Eliseev et al. (2020)",
-    moderate = "HIV-1-like diversity: PredictHaplo had the best precision, recall and UniFrac in Eliseev et al. (2020), CliqueSNV close behind",
+    moderate = "HIV-1-like diversity: PredictHaplo had the best precision, recall and UniFrac in Eliseev et al. (2020), CliqueSNV close behind, but PredictHaplo 2.1.4 crashes on most amplicon samples, so CliqueSNV is used first",
     high = "high diversity: every caller lost accuracy and underestimated haplotype numbers in Eliseev et al. (2020); treat results with caution",
-    unknown = "diversity unknown; using the best overall caller")
+    unknown = "diversity unknown; using the most reliable caller")
   if (goal == "count") {
     reason <- paste0(reason, "; goal is counting haplotypes, and VILOCA and ShoRAH came closest to the true number")
   }
@@ -74,7 +86,8 @@ recommend_caller <- function(diversity, goal = c("accuracy", "count"),
     reason <- paste0(reason, ". The first choice (", pref[1],
                      ") is not installed, so using ", pick[1])
   }
-  list(caller = caller, level = level, pi = pi, reason = reason)
+  list(caller = caller, level = level, pi = pi, reason = reason,
+       fallback = pick[-1])
 }
 
 #' Haplotype callers found on this computer
@@ -169,7 +182,7 @@ call_haplotypes <- function(bam, reference, caller = "auto",
                       c("cliquesnv", "predicthaplo", "shorah", "viloca"),
                       several.ok = TRUE)
   if (is.null(window_size)) window_size <- if (reads == "long") 1000L else 201L
-  res <- lapply(caller, function(cl) {
+  run_one <- function(cl) {
     od <- file.path(out_dir, cl)
     dir.create(od, showWarnings = FALSE, recursive = TRUE)
     calls <- switch(
@@ -189,7 +202,28 @@ call_haplotypes <- function(bam, reference, caller = "auto",
     calls$sample <- sample
     attr(calls, "recommendation") <- rec
     .as_ngs(calls)
-  })
+  }
+  if (!is.null(rec)) {
+    # automatic choice: if the recommended caller fails (PredictHaplo 2.1.4
+    # often crashes on amplicons of a few kb), try the next installed one
+    tries <- c(caller, rec$fallback)
+    for (i in seq_along(tries)) {
+      out <- tryCatch(run_one(tries[i]), error = function(e) e)
+      if (!inherits(out, "error")) {
+        if (i > 1L) {
+          attr(out, "recommendation")$caller <- tries[i]
+          attr(out, "recommendation")$reason <- paste0(
+            rec$reason, ". ", paste(tries[seq_len(i - 1L)], collapse = ", "),
+            " failed, so used ", tries[i])
+        }
+        return(out)
+      }
+      if (i == length(tries)) stop(out)
+      message(tries[i], " failed (", conditionMessage(out), "); trying ",
+              tries[i + 1L])
+    }
+  }
+  res <- lapply(caller, run_one)
   if (length(res) == 1L) res[[1]] else stats::setNames(res, caller)
 }
 
@@ -210,8 +244,11 @@ call_haplotypes <- function(bam, reference, caller = "auto",
 .run_predicthaplo <- function(bam, reference, out_dir, region) {
   ph <- .need_tool("predicthaplo")
   st <- .need_tool("samtools")
+  # PredictHaplo pairs mates by reading them one after the other, so it needs
+  # the reads sorted by name; from a coordinate-sorted BAM it reads 0 reads
+  # and crashes
   sam <- file.path(out_dir, "reads.sam")
-  .run(st, c("view", "-h", "-o", sam, bam))
+  .run(st, c("sort", "-n", "-O", "sam", "-o", sam, bam))
   prefix <- file.path(out_dir, "ph_")
   args <- c("--sam", sam, "--reference", reference, "--prefix", prefix,
             "--visualization_level", 0, "--have_true_haplotypes", 0,
@@ -221,9 +258,15 @@ call_haplotypes <- function(bam, reference, caller = "auto",
               "--reconstruction_stop", region[2])
   }
   .run(ph, args)
-  fas <- list.files(out_dir, pattern = "^ph_.*\\.fas$", full.names = TRUE)
+  # one ph_global_<start>_<end>.fas per extension of the global
+  # reconstruction; keep the widest, the full-length result
+  fas <- list.files(out_dir, pattern = "^ph_global_[0-9]+_[0-9]+\\.fas$",
+                    full.names = TRUE)
   if (!length(fas)) stop("PredictHaplo produced no haplotypes in ", out_dir)
-  read_calls(fas[1], "predicthaplo")
+  span <- vapply(regmatches(basename(fas), regexec("_([0-9]+)_([0-9]+)\\.fas$",
+                                                   basename(fas))),
+                 function(m) as.numeric(m[3]) - as.numeric(m[2]), 0)
+  read_calls(fas[which.max(span)], "predicthaplo")
 }
 
 .run_shorah <- function(bam, reference, out_dir, window = "best") {
@@ -251,7 +294,21 @@ call_haplotypes <- function(bam, reference, caller = "auto",
     args <- c(args, "-r", sprintf("%s:%d-%d", .reference_name(reference),
                                   region[1], region[2]))
   }
-  .run(vl, args, wd = out_dir)
+  # VILOCA's multi-process window step (b2w) can lose a race on the BAM file
+  # and stop with "b2w run not successful"; it succeeds on a second try, and
+  # always single-threaded, so retry once as is and then with one thread
+  tries <- c(threads, threads, 1L)
+  for (i in seq_along(tries)) {
+    args[which(args == "-t") + 1L] <- tries[i]
+    ok <- tryCatch({ .run(vl, args, wd = out_dir); TRUE },
+                   error = function(e) {
+                     if (i == length(tries)) stop(e)
+                     message("VILOCA failed (", conditionMessage(e),
+                             "); retrying with ", tries[i + 1L], " thread(s)")
+                     FALSE
+                   })
+    if (ok) break
+  }
   sup <- .support_files(out_dir)
   if (!length(sup)) stop("VILOCA produced no haplotypes in ", out_dir)
   read_calls(sup, "viloca", window = window)
@@ -389,9 +446,9 @@ read_calls <- function(file, caller = c("cliquesnv", "predicthaplo", "shorah",
     sample = rep(sample, length(freq)),
     haplotype = sprintf("%s_h%d", sample, seq_along(freq)),
     frequency = if (length(freq)) freq / sum(freq) else numeric(0),
-    start = start, end = end,
+    start = rep(start, length(freq)), end = rep(end, length(freq)),
     sequence = toupper(recs$sequence),
-    caller = caller,
+    caller = rep(caller, length(freq)),
     stringsAsFactors = FALSE)
   out <- .as_ngs(out)
   attr(out, "support") <- support

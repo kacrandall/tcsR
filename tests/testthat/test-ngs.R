@@ -64,7 +64,9 @@ test_that("diversity from a pileup file and caller recommendation", {
   expect_equal(d$pi, 0.5 / 3)
 
   expect_equal(recommend_caller(0.001, available = c("cliquesnv", "predicthaplo"))$caller, "cliquesnv")
-  expect_equal(recommend_caller(0.02, available = c("cliquesnv", "predicthaplo"))$caller, "predicthaplo")
+  expect_equal(recommend_caller(0.02, available = c("cliquesnv", "predicthaplo"))$caller, "cliquesnv")
+  # PredictHaplo is still used when CliqueSNV is not installed
+  expect_equal(recommend_caller(0.02, available = "predicthaplo")$caller, "predicthaplo")
   expect_equal(recommend_caller(0.02, available = "cliquesnv")$caller, "cliquesnv")
   expect_equal(recommend_caller(0.02, goal = "count",
                                 available = c("cliquesnv", "shorah"))$caller, "shorah")
@@ -118,7 +120,7 @@ test_that("a directory with no window files, and bad headers, are rejected", {
 
 test_that("recommendations include VILOCA for long reads and counting", {
   av <- c("cliquesnv", "predicthaplo", "shorah", "viloca")
-  expect_equal(recommend_caller(0.02, available = av)$caller, "predicthaplo")
+  expect_equal(recommend_caller(0.02, available = av)$caller, "cliquesnv")
   expect_equal(recommend_caller(0.02, reads = "long", available = av)$caller,
                "viloca")
   expect_equal(recommend_caller(0.02, goal = "count", available = av)$caller,
@@ -129,4 +131,12 @@ test_that("recommendations include VILOCA for long reads and counting", {
                "shorah")
   expect_match(recommend_caller(0.02, reads = "long", available = av)$reason,
                "Fuhrmann")
+})
+
+test_that("recommend_caller() lists the installed fallbacks in order", {
+  av <- c("cliquesnv", "predicthaplo", "viloca")
+  r <- recommend_caller(0.02, available = av)
+  expect_false(r$caller %in% r$fallback)
+  expect_setequal(c(r$caller, r$fallback), av)
+  expect_length(recommend_caller(0.02, available = "cliquesnv")$fallback, 0)
 })

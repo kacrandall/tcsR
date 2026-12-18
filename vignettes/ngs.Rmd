@@ -46,10 +46,18 @@ calls <- call_haplotypes(bam, "ref.fasta", caller = "auto")
 | read diversity (pi) | caller |
 |---|---|
 | below 0.005 | CliqueSNV |
-| 0.005 to 0.05 | PredictHaplo, then CliqueSNV |
-| above 0.05 | PredictHaplo, with a warning |
+| 0.005 to 0.05 | CliqueSNV, then PredictHaplo |
+| above 0.05 | CliqueSNV, with a warning |
 | `goal = "count"` | VILOCA, then ShoRAH |
 | `reads = "long"` | VILOCA |
+
+If the chosen caller fails, `caller = "auto"` tries the next installed one.
+Eliseev et al. (2020) rank PredictHaplo first at HIV-1-like diversity, but
+PredictHaplo 2.1.4 crashes on most samples of a few kb, so CliqueSNV is
+tried first; see `reads_to_network/RESULTS.md` in the validation directory.
+VILOCA was the most accurate caller in that experiment, but it works within
+windows no longer than the reads, so with Illumina data its output gives a
+network for one window rather than the whole amplicon.
 
 The cut-offs are provisional and can be changed with
 `recommend_caller(thresholds = ...)`. VILOCA was not in the Eliseev et al.

@@ -84,3 +84,55 @@ jobs:
         with:
           name: validation-output
           path: tcsR_validation/
+
+  # Reads to network with the real callers. VILOCA takes minutes per sample,
+  # so this runs weekly and on demand rather than on every push.
+  reads-to-network:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: tcsr-ngs
+          create-args: >-
+            -c conda-forge -c bioconda
+            cliquesnv=2.0.3 viloca=1.2.0 minimap2 samtools
+          init-shell: bash
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: |
+            any::ape
+            local::.
+
+      - name: Run reads to network
+        shell: bash -el {0}
+        run: |
+          micromamba activate tcsr-ngs
+          Rscript inst/validation/reads_to_network/reads_to_network.R 10 r2n_output
+
+      - name: Check against the committed results
+        run: |
+          source("inst/validation/reads_to_network/reads_to_network.R")
+          res <- check_reads_to_network(
+            utils::read.csv("r2n_output/summary.csv"),
+            utils::read.csv("inst/validation/reads_to_network/results/summary.csv"))
+          print(res)
+          if (any(!res$pass)) stop(sum(!res$pass), " reads-to-network value(s) moved")
+        shell: Rscript {0}
+
+      - name: Upload the reads-to-network output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reads-to-network-output
+          path: r2n_output/
