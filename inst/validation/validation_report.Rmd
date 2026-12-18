@@ -120,17 +120,12 @@ scan's strongest branch is exactly the true branch.
   (level p times the number of levels).
 * **tree scan**: smallest step-down adjusted p <= 0.05 (family-wise).
 
+Every entry is one binary outcome per replicate, so each carries a 95%
+Wilson interval.
+
 ```{r}
 as <- rd("association.csv")
-if (!is.null(as)) {
-  s <- aggregate(cbind(nested_any_perm, nested_any_F, nested_min_perm_bonf,
-                       treescan_any, treescan_localised) ~ effect, data = as, FUN = mean)
-  s$replicates <- as.vector(table(as$effect))
-  names(s) <- c("effect (SD)", "nested ANOVA, any level (perm)",
-                "nested ANOVA, any level (F)", "nested ANOVA, Bonferroni",
-                "tree scan", "tree scan localised", "replicates")
-  tab(s)
-}
+if (!is.null(as)) tab(table5_summary(as))
 ```
 
 ## 6. Recombination test

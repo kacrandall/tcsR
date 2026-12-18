@@ -96,33 +96,63 @@ pick_split <- function(sim, net, lo = 0.2, hi = 0.5) {
   sim$splits[[ok[sample.int(length(ok), 1)]]]
 }
 
+# One replicate of the association arm. Every random draw is seeded from the
+# replicate index alone, so a replicate gives the same answer however the work
+# is divided across cores, and the same genealogy and the same phenotype noise
+# are reused at each effect size (a paired design).
+.association_rep <- function(r, d, n, L, theta, B) {
+  sim <- simulate_coalescent(n, L, theta, seed = 3000 + r)
+  net <- tcs(sim$sequences, connect_all = TRUE)
+  set.seed(r)
+  sp <- pick_split(sim, net)
+  if (is.null(sp)) return(NULL)
+  y <- stats::rnorm(n) + d * (names(sim$sequences) %in% sp)
+  net$metadata <- data.frame(sample = names(sim$sequences), y = y)
+  na <- nested_anova(net, "y", B = B, seed = r)
+  lvl <- na$table[is.na(na$table$clade) & na$table$source != "Error", ]
+  ts <- tree_scan(net, "y", B = B, seed = r)
+  top <- ts$branches[which.max(ts$branches$statistic), ]
+  true_haps <- sort(unique(net$assignment[sp]))
+  sides <- list(sort(strsplit(top$side_A, ",")[[1]]),
+                sort(strsplit(top$side_B, ",")[[1]]))
+  data.frame(
+    effect = d, rep = r,
+    nested_any_perm = any(lvl$p_perm <= 0.05),
+    nested_any_F = any(lvl$p_F <= 0.05, na.rm = TRUE),
+    nested_min_perm_bonf = any(lvl$p_bonferroni <= 0.05),
+    treescan_any = min(ts$branches$p_adjusted) <= 0.05,
+    treescan_localised = any(vapply(sides, identical, TRUE, true_haps)))
+}
+
 val_association <- function(reps = 100, effects = c(0, 0.5, 1, 2), n = 60,
-                            L = 1000, theta = 0.005, B = 199) {
-  out <- list()
-  for (d in effects) for (r in seq_len(reps)) {
-    sim <- simulate_coalescent(n, L, theta, seed = 3000 + r)
-    net <- tcs(sim$sequences, connect_all = TRUE)
-    set.seed(r)
-    sp <- pick_split(sim, net)
-    if (is.null(sp)) next
-    y <- stats::rnorm(n) + d * (names(sim$sequences) %in% sp)
-    net$metadata <- data.frame(sample = names(sim$sequences), y = y)
-    na <- nested_anova(net, "y", B = B, seed = r)
-    lvl <- na$table[is.na(na$table$clade) & na$table$source != "Error", ]
-    ts <- tree_scan(net, "y", B = B, seed = r)
-    top <- ts$branches[which.max(ts$branches$statistic), ]
-    true_haps <- sort(unique(net$assignment[sp]))
-    sides <- list(sort(strsplit(top$side_A, ",")[[1]]),
-                  sort(strsplit(top$side_B, ",")[[1]]))
-    out[[length(out) + 1L]] <- data.frame(
-      effect = d, rep = r,
-      nested_any_perm = any(lvl$p_perm <= 0.05),
-      nested_any_F = any(lvl$p_F <= 0.05, na.rm = TRUE),
-      nested_min_perm_bonf = any(lvl$p_bonferroni <= 0.05),
-      treescan_any = min(ts$branches$p_adjusted) <= 0.05,
-      treescan_localised = any(vapply(sides, identical, TRUE, true_haps)))
-  }
+                            L = 1000, theta = 0.005, B = 199, cores = 1L) {
+  out <- lapply(effects, function(d)
+    .reps(function(r) .association_rep(r, d, n, L, theta, B), reps, cores))
   do.call(rbind, out)
+}
+
+# Table 5 with a 95% Wilson interval on every rate. Each entry is one binary
+# outcome per replicate, so Wilson is the right interval throughout.
+table5_summary <- function(association) {
+  as_ <- if (is.character(association)) utils::read.csv(association) else association
+  cols <- c(nested_any_perm = "Nested ANOVA, any level (permutation)",
+            nested_any_F = "Nested ANOVA, any level (F)",
+            nested_min_perm_bonf = "Nested ANOVA, Bonferroni",
+            treescan_any = "Tree scan (step-down minP)",
+            treescan_localised = "Tree scan localises the true branch")
+  fmt <- function(k, n) {
+    ci <- .wilson(k, n)
+    sprintf("%.3f [%.3f, %.3f]", k / n, ci[1], ci[2])
+  }
+  rows <- lapply(sort(unique(as_$effect)), function(d) {
+    x <- as_[as_$effect == d, ]
+    out <- data.frame(effect = d, replicates = nrow(x), stringsAsFactors = FALSE)
+    for (cn in names(cols)) out[[cn]] <- fmt(sum(x[[cn]]), nrow(x))
+    out
+  })
+  out <- do.call(rbind, rows)
+  names(out) <- c("Effect (SD)", "Reps", unname(cols))
+  out
 }
 
 # 6. Recombination test -------------------------------------------------------
@@ -672,7 +702,7 @@ check_published_tables <- function(out_dir = "tcsR_validation",
 
 # Run everything ----------------------------------------------------------------
 run_validation <- function(out_dir = "tcsR_validation", reps = 100,
-                           table2_reps = 500, cores = 1L) {
+                           table2_reps = 500, assoc_reps = 500, cores = 1L) {
   dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
   save <- function(x, f) if (!is.null(x)) utils::write.csv(x, file.path(out_dir, f), row.names = FALSE)
   t0 <- Sys.time()
@@ -683,7 +713,8 @@ run_validation <- function(out_dir = "tcsR_validation", reps = 100,
   msg("statistics"); save(val_stats(reps = max(10, reps %/% 3)), "stats.csv")
   msg("statistics (no pegas equivalent)")
   save(val_stats_extra(reps = max(10, reps %/% 3)), "stats_extra.csv")
-  msg("association tests"); save(val_association(reps = reps), "association.csv")
+  msg("association tests")
+  save(val_association(reps = assoc_reps, cores = cores), "association.csv")
   msg("recombination"); save(val_recombination(reps = reps), "recombination.csv")
   msg("simulator check"); save(val_arg_simulator(), "arg_simulator.csv")
   msg("homoplasy"); save(val_homoplasy(reps = table2_reps, cores = cores), "homoplasy.csv")
@@ -698,6 +729,8 @@ run_validation <- function(out_dir = "tcsR_validation", reps = 100,
   save(table2_noise_floor(file.path(out_dir, "homoplasy.csv"),
                           file.path(out_dir, "arg_recombination.csv")),
        "table2_noise_floor.csv")
+  msg("table 5 summary")
+  save(table5_summary(file.path(out_dir, "association.csv")), "table5.csv")
   writeLines(c(paste("tcsR", utils::packageVersion("tcsR")), paste("reps", reps),
                paste("table2_reps", table2_reps),
                paste("minutes", round(as.numeric(difftime(Sys.time(), t0, units = "mins")), 1)),

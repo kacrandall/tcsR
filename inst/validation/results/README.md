@@ -12,14 +12,17 @@ The run these tables were taken from, so that the values in
 | `table2_noise_floor.csv` | the same condition drawn twice, as a noise floor | derived |
 | `stats.csv` | summary statistics against pegas (Table 4) | 33 |
 | `stats_extra.csv` | the statistics that had no comparison (Table 4b) | 33 |
-| `association.csv` | type I error and power of the association tests (Table 5) | 100 per effect size |
+| `association.csv` | type I error and power of the association tests (Table 5) | 2,000 per effect size, 1,819 usable |
+| `table5.csv` | Table 5 with 95% Wilson intervals | derived |
 | `ngs_end_to_end.csv` | reads to network; caller leg skipped where no caller is installed | 10 per theta |
 
 tcsR 0.1.3, R 4.3.3, four cores. Regenerate with
-`run_validation(out_dir, reps = 100, table2_reps = 500, cores = 4)` and check
+`run_validation(out_dir, reps = 100, table2_reps = 500, assoc_reps = 2000, cores = 4)` and check
 with `check_published_tables(out_dir)`; the `validation` workflow does both.
 
 `gamma shape = Inf` in `homoplasy.csv` and `rho = 0` in
 `arg_recombination.csv` are the same condition under different seeds
 (5000 + r against 7000 + r). They are pooled in `table2.csv` and compared in
 `table2_noise_floor.csv`.
+
+A replicate is skipped when the true genealogy offers no split of a usable size to plant the effect on, which is why 1,819 of the 2,000 attempts yield a row. The skipped indices depend only on the replicate number, so the same 1,819 are used at every effect size and the design stays paired.
